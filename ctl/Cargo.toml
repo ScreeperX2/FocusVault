@@ -1,0 +1,14 @@
+[package]
+name = "focusvault-ctl"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "focusvault_ctl"
+path = "src/lib.rs"
+
+[dependencies]
+focusvault-shared = { path = "../shared" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true

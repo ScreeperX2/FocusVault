@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FocusVault",
+  "version": "1.0.0",
+  "identifier": "com.focusvault.studylock",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "FocusVault",
+        "width": 1240,
+        "height": 780,
+        "minWidth": 1000,
+        "minHeight": 640,
+        "decorations": false,
+        "visible": false,
+        "skipTaskbar": true,
+        "resizable": true,
+        "backgroundColor": "#070c18"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "publisher": "Screeper",
+    "copyright": "Copyright (c) 2026 Screeper",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAzNDkzM0EwRUFCNEJCMDAKUldRQXU3VHFvRE5KQS9QbUlzNUF0WjFXaUcyMU50QXE4ODlnVDJWbDZIOVFvRTFoK3FnNCtxeTcK",
+      "endpoints": [
+        "https://github.com/ScreeperX2/FocusVault/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

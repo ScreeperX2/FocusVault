@@ -1,0 +1,30 @@
+# Rust / Cargo build outputs
+/target/
+**/target/
+**/*.rs.bk
+*.pdb
+
+# Node / Vite frontend dependencies & build outputs
+node_modules/
+dist/
+dist-installer/
+*.local
+
+# Compiled Windows binaries & installer artifacts (publish via GitHub Releases)
+AppBlocker.exe
+WebView2Loader.dll
+FocusVault-Setup-*.exe
+
+# Local dev vault / runtime data / temporary files
+.fv-dev-vault/
+*.bin
+*.dat
+scratch*
+*.log
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

@@ -1,0 +1,19 @@
+[package]
+name = "focusvault-daemon"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "focusvault_daemon"
+path = "src/lib.rs"
+
+[dependencies]
+focusvault-shared = { path = "../shared" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+windows-service = "0.7"
+windows = { workspace = true, features = [
+    "Win32_System_RemoteDesktop",
+] }

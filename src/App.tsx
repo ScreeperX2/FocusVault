@@ -1,0 +1,159 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { BlockedAppsView } from "./components/BlockedAppsView";
+import { DashboardView } from "./components/DashboardView";
+import { ScheduleView } from "./components/ScheduleView";
+import { SecurityView } from "./components/SecurityView";
+import { Sidebar } from "./components/Sidebar";
+import { TitleBar } from "./components/TitleBar";
+import { UpdateModal } from "./components/UpdateModal";
+import { UsageView } from "./components/UsageView";
+import { WhitelistView } from "./components/WhitelistView";
+import { fetchDashboardState } from "./lib/ipc";
+import { AvailableUpdateInfo, checkForAppUpdate } from "./lib/updater";
+import { DashboardSnapshot, NavTab } from "./types/focusvault";
+
+export const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
+  const [connected, setConnected] = useState(false);
+
+  const [updateInfo, setUpdateInfo] = useState<AvailableUpdateInfo | null>(
+    null
+  );
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateStatusMsg, setUpdateStatusMsg] = useState<string | null>(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  const refreshState = useCallback(async () => {
+    const res = await fetchDashboardState();
+    setSnapshot(res.snapshot);
+    setConnected(res.connected);
+  }, []);
+
+  const runUpdateCheck = useCallback(async (silent: boolean) => {
+    setCheckingUpdates(true);
+    if (!silent) {
+      setUpdateStatusMsg(null);
+    }
+    try {
+      const found = await checkForAppUpdate();
+      if (found) {
+        setUpdateInfo(found);
+        setUpdateError(null);
+        setUpdateStatusMsg(`Update v${found.version} is ready to install.`);
+      } else if (!silent) {
+        setUpdateStatusMsg("You are already running the latest version.");
+      }
+    } catch (err) {
+      if (!silent) {
+        setUpdateStatusMsg(`Update check skipped: ${String(err)}`);
+      }
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshState();
+    const timer = window.setInterval(() => {
+      void refreshState();
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [refreshState]);
+
+  useEffect(() => {
+    // Silent startup update check
+    const t = window.setTimeout(() => {
+      void runUpdateCheck(true);
+    }, 2500);
+
+    let unlisten: (() => void) | undefined;
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      void import("@tauri-apps/api/event").then(async ({ listen }) => {
+        unlisten = await listen("focusvault://check-updates", () => {
+          setActiveTab("security");
+          void runUpdateCheck(false);
+        });
+      });
+    }
+
+    return () => {
+      window.clearTimeout(t);
+      if (unlisten) unlisten();
+    };
+  }, [runUpdateCheck]);
+
+  const handleInstallUpdate = async () => {
+    if (!updateInfo) return;
+    setInstallingUpdate(true);
+    setUpdateError(null);
+    setDownloadProgress(0);
+    try {
+      await updateInfo.install((pct) => setDownloadProgress(pct));
+    } catch (err) {
+      setUpdateError(String(err));
+      setInstallingUpdate(false);
+    }
+  };
+
+  if (!snapshot) {
+    return (
+      <div className="h-screen w-screen fv-ambient-bg flex items-center justify-center text-xs text-slate-400">
+        Initializing FocusVault...
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen w-screen fv-ambient-bg flex flex-col overflow-hidden rounded-none border border-sky-300/10">
+      <TitleBar />
+      <div className="flex flex-1 min-h-0">
+        <Sidebar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          telemetry={snapshot.telemetry}
+        />
+        <main className="flex-1 overflow-y-auto fv-scroll p-5">
+          <div className="max-w-[1320px] mx-auto">
+            {activeTab === "dashboard" && (
+              <DashboardView snapshot={snapshot} connected={connected} />
+            )}
+            {activeTab === "schedule" && (
+              <ScheduleView snapshot={snapshot} onRefresh={refreshState} />
+            )}
+            {activeTab === "whitelist" && (
+              <WhitelistView snapshot={snapshot} onRefresh={refreshState} />
+            )}
+            {activeTab === "blocked" && (
+              <BlockedAppsView snapshot={snapshot} onRefresh={refreshState} />
+            )}
+            {activeTab === "usage" && <UsageView snapshot={snapshot} />}
+            {activeTab === "security" && (
+              <SecurityView
+                snapshot={snapshot}
+                onCheckUpdates={() => runUpdateCheck(false)}
+                checkingUpdates={checkingUpdates}
+                updateStatusMsg={updateStatusMsg}
+              />
+            )}
+          </div>
+        </main>
+      </div>
+
+      {updateInfo && (
+        <UpdateModal
+          updateInfo={updateInfo}
+          installing={installingUpdate}
+          progressPct={downloadProgress}
+          error={updateError}
+          onInstall={() => void handleInstallUpdate()}
+          onLater={() => setUpdateInfo(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default App;
