@@ -49,9 +49,10 @@ jobs:
           releaseName: "FocusVault ${{ github.ref_name }}"
           releaseBody: |
             ## What's Fixed in FocusVault ${{ github.ref_name }}
-            - **Fixed Tray Window Reopening Every 3–4 Seconds:** Moved `RegisterUiPid` strictly inside Tauri `.setup()` (never firing from duplicate `single-instance` exits), prevented overwriting an already-alive UI PID in `RegisterUiPid`, and updated daemon/guardian recovery spawns to launch with `--tray` so FocusVault stays peacefully in the Windows System Tray when closed.
+            - **Fixed Schedule Glitching (Deleted Schedules Coming Back & Timer Jumping):** Added OS-level Win32 Named Mutexes (`FocusVaultDaemonMutex_v1` and `FocusVaultGuardianMutex_v1`) so only one background daemon and one guardian can ever bind to `\\.\pipe\FocusVaultIPC`—eliminating competing daemon instances that previously alternated old/new schedules and timers every second.
+            - **Fixed Schedule UI State Sync Race:** Added ordered refresh sequence guards in `App.tsx` and awaited state refresh before clearing `dirty` in `ScheduleView`.
 
-            *(Includes all v1.1.0 features: First-Time Setup Wizard, Silent Tray Auto-Start, Streamlined Dashboard + System & Security Tab, Weekday/Weekend Schedules, In-App Updater, and Buy Me a Coffee Support.)*
+            *(Includes all v1.1.0 & v1.1.1 improvements: First-Time Setup Wizard, Silent Tray Auto-Start, Fixed Tray Reopen Loop, Streamlined Dashboard + System & Security Tab, Weekday/Weekend Schedules, In-App Updater, and Buy Me a Coffee Support.)*
 
             Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.2] - 2026-12-20
+
+### Fixed
+- **Fixed Schedule Reverting / Glitching & Countdown Timer Jumping Up and Down:** Enforced OS-level Win32 Named Mutex singletons (`Local\FocusVaultDaemonMutex_v1` and `Local\FocusVaultGuardianMutex_v1`) so multiple `--daemon-bg` / `--guardian` processes can never run simultaneously and serve conflicting schedules or timers on `\\.\pipe\FocusVaultIPC`.
+- **Fixed Schedule Editor UI Polling Race:** Sequenced `App.tsx` refresh requests with a sequence counter so stale 1-second poll responses never overwrite newer state, and ensured `ScheduleView` awaits `onRefresh()` before clearing `dirty`.
+
 ## [1.1.1] - 2026-12-20
 
 ### Fixed

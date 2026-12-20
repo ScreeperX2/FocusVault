@@ -15,9 +15,11 @@ use std::time::{Duration, Instant};
 use chrono::Local;
 use focusvault_shared::schedule::evaluate_schedule;
 use focusvault_shared::{SERVICE_NAME, WATCHDOG_TASK_NAME};
-use windows::Win32::Foundation::CloseHandle;
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
 use windows::Win32::System::Threading::{
-    GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    CreateMutexW, GetExitCodeProcess, OpenMutexW, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    SYNCHRONIZATION_SYNCHRONIZE,
 };
 use windows_service::service::{
     ServiceControl, ServiceControlAccept, ServiceExitCode, ServiceState, ServiceStatus,
@@ -37,6 +39,43 @@ use crate::watchdog::{ensure_watchdog_task_registered, is_watchdog_task_present,
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const STILL_ACTIVE_CODE: u32 = 259;
+pub const DAEMON_MUTEX_NAME: &str = "Local\\FocusVaultDaemonMutex_v1";
+pub const GUARDIAN_MUTEX_NAME: &str = "Local\\FocusVaultGuardianMutex_v1";
+
+struct NamedMutexGuard(HANDLE);
+impl Drop for NamedMutexGuard {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+fn acquire_named_mutex(name: &str) -> Option<NamedMutexGuard> {
+    let name_w: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let Ok(handle) = CreateMutexW(None, true, PCWSTR(name_w.as_ptr())) else {
+            return None;
+        };
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            let _ = CloseHandle(handle);
+            return None;
+        }
+        Some(NamedMutexGuard(handle))
+    }
+}
+
+pub fn is_named_mutex_held(name: &str) -> bool {
+    let name_w: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        if let Ok(handle) = OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(name_w.as_ptr()))
+        {
+            let _ = CloseHandle(handle);
+            return true;
+        }
+        false
+    }
+}
 
 define_windows_service!(ffi_service_main, focusvault_service_main);
 
@@ -55,7 +94,11 @@ pub fn run_console(dev_local: bool) {
 
 /// Runs silently in the background (auto-spawned by AppBlocker.exe if LocalSystem service
 /// is not yet installed), paired with a twin guardian process.
+/// Protected by an OS-level named mutex so two daemons can never compete on the IPC pipe.
 pub fn run_daemon_bg() {
+    let Some(_mutex_guard) = acquire_named_mutex(DAEMON_MUTEX_NAME) else {
+        return;
+    };
     let shutdown = Arc::new(AtomicBool::new(false));
     run_daemon_core(false, false, true, shutdown, None);
 }
@@ -63,17 +106,24 @@ pub fn run_daemon_bg() {
 /// Twin guardian process: monitors the background daemon PID every 2 seconds and
 /// respawns `AppBlocker.exe --daemon-bg` within ~4 seconds if terminated via Task Manager.
 pub fn run_guardian(mut target_daemon_pid: u32) {
+    let Some(_mutex_guard) = acquire_named_mutex(GUARDIAN_MUTEX_NAME) else {
+        return;
+    };
     loop {
         std::thread::sleep(Duration::from_secs(2));
-        if target_daemon_pid == 0 || !is_pid_alive(target_daemon_pid) {
+        if (target_daemon_pid == 0 || !is_pid_alive(target_daemon_pid))
+            && !is_named_mutex_held(DAEMON_MUTEX_NAME)
+        {
             std::thread::sleep(Duration::from_secs(2));
-            if let Ok(exe) = std::env::current_exe() {
-                if let Ok(child) = Command::new(exe)
-                    .arg("--daemon-bg")
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .spawn()
-                {
-                    target_daemon_pid = child.id();
+            if !is_named_mutex_held(DAEMON_MUTEX_NAME) {
+                if let Ok(exe) = std::env::current_exe() {
+                    if let Ok(child) = Command::new(exe)
+                        .arg("--daemon-bg")
+                        .creation_flags(CREATE_NO_WINDOW)
+                        .spawn()
+                    {
+                        target_daemon_pid = child.id();
+                    }
                 }
             }
         }
@@ -297,12 +347,14 @@ fn run_daemon_core(
         }
 
         if spawn_twin_guardian && tick_count % 2 == 0 {
-            if guardian_pid == 0 || !is_pid_alive(guardian_pid) {
+            if (guardian_pid == 0 || !is_pid_alive(guardian_pid))
+                && !is_named_mutex_held(GUARDIAN_MUTEX_NAME)
+            {
                 guardian_pid = spawn_guardian_process(std::process::id());
             }
             shared_ctx
                 .watchdog_active
-                .store(guardian_pid != 0, Ordering::Relaxed);
+                .store(guardian_pid != 0 || is_named_mutex_held(GUARDIAN_MUTEX_NAME), Ordering::Relaxed);
         }
 
         // Anti-"End Task" UI recovery:

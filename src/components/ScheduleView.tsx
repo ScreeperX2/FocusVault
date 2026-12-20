@@ -126,9 +126,9 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     setFeedback(null);
     try {
       const msg = await updateSchedule(windows);
+      await onRefresh();
       setDirty(false);
       setFeedback({ type: "ok", text: msg });
-      await onRefresh();
     } catch (err) {
       setFeedback({ type: "err", text: String(err) });
     } finally {

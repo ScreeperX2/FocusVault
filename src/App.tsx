@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BlockedAppsView } from "./components/BlockedAppsView";
 import { DashboardView } from "./components/DashboardView";
 import { FirstTimeSetupWizard } from "./components/FirstTimeSetupWizard";
@@ -27,10 +27,16 @@ export const App: React.FC = () => {
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
+  const refreshSeqRef = useRef(0);
+
   const refreshState = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     const res = await fetchDashboardState();
-    setSnapshot(res.snapshot);
-    setConnected(res.connected);
+    // Ignore stale responses that resolved out of order
+    if (seq === refreshSeqRef.current) {
+      setSnapshot(res.snapshot);
+      setConnected(res.connected);
+    }
   }, []);
 
   const runUpdateCheck = useCallback(async (silent: boolean) => {

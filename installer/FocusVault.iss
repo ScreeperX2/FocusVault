@@ -1,8 +1,8 @@
 [Setup]
 AppId={{8F4B92E1-3C7A-4D19-9A6E-5B2F1D0E4C7A}
 AppName=FocusVault
-AppVersion=1.1.1
-AppVerName=FocusVault v1.1.1
+AppVersion=1.1.2
+AppVerName=FocusVault v1.1.2
 AppPublisher=Screeper
 LicenseFile=..\LICENSE
 DefaultDirName={commoncf64}\System\FocusVaultCore
@@ -10,7 +10,7 @@ DisableDirPage=yes
 DefaultGroupName=FocusVault
 AllowNoIcons=yes
 OutputDir=..\dist-installer
-OutputBaseFilename=FocusVault-Setup-v1.1.1
+OutputBaseFilename=FocusVault-Setup-v1.1.2
 SetupIconFile=..\src-tauri\icons\icon.ico
 Compression=lzma2/ultra64
 SolidCompression=yes

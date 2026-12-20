@@ -74,7 +74,7 @@ fn is_ipc_alive() -> bool {
 
 /// Ensures the offline local protection daemon is running automatically when the app opens.
 fn ensure_local_daemon_running() {
-    if is_ipc_alive() {
+    if is_ipc_alive() || focusvault_daemon::is_named_mutex_held(focusvault_daemon::DAEMON_MUTEX_NAME) {
         return;
     }
 
@@ -90,6 +90,11 @@ fn ensure_local_daemon_running() {
             }
             std::thread::sleep(Duration::from_millis(150));
         }
+    }
+
+    // Re-check mutex/IPC before spawning user-session daemon to prevent duplicates
+    if is_ipc_alive() || focusvault_daemon::is_named_mutex_held(focusvault_daemon::DAEMON_MUTEX_NAME) {
+        return;
     }
 
     // 2. Otherwise auto-launch silent user-session daemon + twin guardian immediately
