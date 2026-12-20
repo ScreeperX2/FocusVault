@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.1] - 2026-12-20
+
+### Fixed
+- **Fixed Tray Window Auto-Pop Loop (Every 3–4 Seconds):** Moved `RegisterUiPid` strictly inside Tauri `.setup()` (running only for the primary UI instance instead of duplicate `tauri-plugin-single-instance` launches that immediately exit), prevented overwriting an already-alive UI PID in `RegisterUiPid`, and updated daemon/guardian recovery spawns to launch with `--tray` so closing the window keeps FocusVault peacefully in the Windows System Tray without popping the main window back open.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added & Improved

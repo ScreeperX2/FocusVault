@@ -548,30 +548,6 @@ fn main() {
         return;
     }
 
-    // Default UI launch: automatically start local offline daemon/service and register UI PID!
-    ensure_local_daemon_running();
-    let my_pid = std::process::id();
-    std::thread::spawn(move || {
-        for _ in 0..10 {
-            if send_ipc_command(&IpcRequest::RegisterUiPid { pid: my_pid }).is_ok() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(200));
-        }
-    });
-
-    // If backed by LocalSystem service, also spawn a lightweight user-session UI guardian
-    if let Ok(IpcResponse::DashboardState(snap)) = send_ipc_command(&IpcRequest::GetDashboardState) {
-        if snap.telemetry.running_as_service {
-            if let Ok(exe) = std::env::current_exe() {
-                let _ = Command::new(exe)
-                    .args(["--ui-guardian", &my_pid.to_string()])
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .spawn();
-            }
-        }
-    }
-
     let start_in_tray = args.iter().any(|a| a == "--minimized" || a == "--tray");
 
     tauri::Builder::default()
@@ -594,6 +570,31 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
+            // Only the primary surviving UI instance starts/registers with the daemon,
+            // preventing duplicate single-instance exits from triggering a reopen loop!
+            std::thread::spawn(move || {
+                ensure_local_daemon_running();
+                let my_pid = std::process::id();
+                for _ in 0..10 {
+                    if send_ipc_command(&IpcRequest::RegisterUiPid { pid: my_pid }).is_ok() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                if let Ok(IpcResponse::DashboardState(snap)) =
+                    send_ipc_command(&IpcRequest::GetDashboardState)
+                {
+                    if snap.telemetry.running_as_service {
+                        if let Ok(exe) = std::env::current_exe() {
+                            let _ = Command::new(exe)
+                                .args(["--ui-guardian", &my_pid.to_string()])
+                                .creation_flags(CREATE_NO_WINDOW)
+                                .spawn();
+                        }
+                    }
+                }
+            });
+
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.set_skip_taskbar(true);
                 if start_in_tray {

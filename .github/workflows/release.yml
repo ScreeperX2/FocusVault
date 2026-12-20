@@ -48,14 +48,10 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "FocusVault ${{ github.ref_name }}"
           releaseBody: |
-            ## What's New in FocusVault ${{ github.ref_name }}
-            - **First-Time Setup Wizard (Unlocked Fresh Installs):** New installations start unlocked and let you configure your daily study window, allowed websites, and auto-start preference on first launch (existing setups remain untouched).
-            - **Silent System Tray & Hidden Taskbar:** Runs quietly in the Windows System Tray with silent Windows login auto-start (`--tray`) and single-instance protection.
-            - **Streamlined Dashboard + System & Security Tab:** Cleaner Dashboard layout with daemon telemetry, tamper protection status, auto-start toggle, and update controls moved to **System & Security**.
-            - **Weekday & Weekend Study Schedules:** Per-day (`Mon–Sun`) chips, quick presets (`Daily`, `Sat & Sun`), and safe removal of inactive secondary windows.
-            - **In-App Auto-Updater:** Checks `latest.json` automatically and shows an interactive update modal with progress bar and automatic restart.
-            - **Buy Me a Coffee Support:** Added titlebar and System & Security support links opening in your default browser.
-            - **100% Offline Local Engine & Proxy Fixes:** Reliable IPv4-first local proxy, Vedantu CDN support, and 4–7s anti-End-Task recovery.
+            ## What's Fixed in FocusVault ${{ github.ref_name }}
+            - **Fixed Tray Window Reopening Every 3–4 Seconds:** Moved `RegisterUiPid` strictly inside Tauri `.setup()` (never firing from duplicate `single-instance` exits), prevented overwriting an already-alive UI PID in `RegisterUiPid`, and updated daemon/guardian recovery spawns to launch with `--tray` so FocusVault stays peacefully in the Windows System Tray when closed.
+
+            *(Includes all v1.1.0 features: First-Time Setup Wizard, Silent Tray Auto-Start, Streamlined Dashboard + System & Security Tab, Weekday/Weekend Schedules, In-App Updater, and Buy Me a Coffee Support.)*
 
             Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false

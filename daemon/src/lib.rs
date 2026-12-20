@@ -81,14 +81,14 @@ pub fn run_guardian(mut target_daemon_pid: u32) {
 }
 
 /// User-session UI guardian when backed by the LocalSystem service:
-/// watches the visible UI PID and reopens AppBlocker.exe in ~4-5 seconds if End-Tasked.
+/// watches the visible UI PID and reopens AppBlocker.exe silently in the tray in ~4-5 seconds if End-Tasked.
 pub fn run_ui_guardian(ui_pid: u32) {
     loop {
         std::thread::sleep(Duration::from_secs(1));
         if !is_pid_alive(ui_pid) {
             std::thread::sleep(Duration::from_secs(4));
             if let Ok(exe) = std::env::current_exe() {
-                let _ = Command::new(exe).spawn();
+                let _ = Command::new(exe).arg("--tray").spawn();
             }
             return;
         }
@@ -307,7 +307,7 @@ fn run_daemon_core(
 
         // Anti-"End Task" UI recovery:
         // If registered UI PID disappears without graceful close (or while study window is active),
-        // wait ~4 seconds and reopen AppBlocker.exe automatically!
+        // wait ~4 seconds and reopen AppBlocker.exe silently in the tray!
         if !is_service && !dev_local {
             let ui_pid = shared_ctx.tracked_ui_pid.load(Ordering::Relaxed);
             if ui_pid != 0 && !is_pid_alive(ui_pid) {
@@ -321,7 +321,7 @@ fn run_daemon_core(
                 if Instant::now() >= target_time {
                     reopen_ui_at = None;
                     if let Ok(exe) = std::env::current_exe() {
-                        let _ = Command::new(exe).spawn();
+                        let _ = Command::new(exe).arg("--tray").spawn();
                     }
                 }
             }

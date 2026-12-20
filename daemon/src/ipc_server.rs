@@ -580,10 +580,13 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
         }
 
         IpcRequest::RegisterUiPid { pid } => {
-            ctx.ui_graceful_close.store(false, Ordering::Relaxed);
-            ctx.tracked_ui_pid.store(pid, Ordering::Relaxed);
+            let prev = ctx.tracked_ui_pid.load(Ordering::Relaxed);
+            if prev == 0 || prev == pid || !crate::is_pid_alive(prev) {
+                ctx.ui_graceful_close.store(false, Ordering::Relaxed);
+                ctx.tracked_ui_pid.store(pid, Ordering::Relaxed);
+            }
             IpcResponse::Ok {
-                message: format!("Registered UI PID {}", pid),
+                message: format!("UI PID {} acknowledged", pid),
             }
         }
 
