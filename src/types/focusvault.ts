@@ -116,6 +116,7 @@ export interface RunningProcessInfo {
 }
 
 export interface DashboardSnapshot {
+  setup_completed: boolean;
   schedule: ScheduleConfig;
   window_status: ActiveWindowStatus;
   whitelist: WhitelistEntry[];

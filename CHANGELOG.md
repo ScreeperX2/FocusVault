@@ -1,0 +1,12 @@
+# Changelog
+
+## [1.1.0] - 2026-12-20
+
+### Added & Improved
+- **First-Time Setup Wizard (Unlocked Fresh Installs):** Brand-new installations now start unlocked with an empty schedule and whitelist, guiding new users to choose their daily study window, allowed websites, and tray auto-start preference before clicking **Save & Activate FocusVault** (while leaving existing user configurations untouched).
+- **Silent System Tray Mode & Hidden Taskbar:** Runs cleanly in the Windows System Tray (`skipTaskbar: true`, `visible: false` with `--tray`/`--minimized`) with silent login auto-start (`tauri-plugin-autostart`) and single-instance protection (`tauri-plugin-single-instance`).
+- **Streamlined Dashboard & System & Security Tab:** Decluttered the Dashboard (now focused on live countdown, daily window, activity chart, and block/whitelist monitor) and moved daemon telemetry, strict whitelist/firewall/DoH details, tamper protection bars, auto-start toggle, and update check into a dedicated **System & Security** sidebar tab.
+- **Weekday & Weekend Study Schedules:** Added per-day (`Mon`–`Sun` + `Daily` / `Sat & Sun` quick presets) scheduling and safe removal of inactive secondary windows in **Schedule Manager**.
+- **In-App Auto-Updater (`tauri-plugin-updater`):** Silent startup & tray/settings update checks against GitHub Releases (`latest.json`) with a glassmorphic update modal, release notes, download progress bar, signature verification, and automatic relaunch.
+- **Buy Me a Coffee Support:** Added a subtle titlebar **Support** button, a **Support / Buy Me a Coffee** section in **System & Security**, and a support badge in `README.md` powered by `tauri-plugin-opener`.
+- **100% Offline Local Engine & Proxy Stability:** IPv4-prioritized local forward proxy (`127.0.0.1:18492`), non-blocking socket fix, automatic Vedantu CDN/auth whitelist migration for existing configs, and 4–7s anti-End-Task UI recovery.

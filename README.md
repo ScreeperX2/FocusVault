@@ -64,6 +64,14 @@ cargo build --release -p focusvault-ui --bin AppBlocker
 
 ---
 
+## Support the Developer
+
+If FocusVault helps you stay distraction-free during study sessions, consider supporting its development:
+
+[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/ScreeperX2)
+
+---
+
 ## License
 
 Licensed under the [MIT License](./LICENSE) — Copyright (c) 2026 **Screeper**.

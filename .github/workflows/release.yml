@@ -47,7 +47,17 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "FocusVault ${{ github.ref_name }}"
-          releaseBody: "FocusVault ${{ github.ref_name }} Windows release. Existing users will receive this update automatically via the in-app updater."
+          releaseBody: |
+            ## What's New in FocusVault ${{ github.ref_name }}
+            - **First-Time Setup Wizard (Unlocked Fresh Installs):** New installations start unlocked and let you configure your daily study window, allowed websites, and auto-start preference on first launch (existing setups remain untouched).
+            - **Silent System Tray & Hidden Taskbar:** Runs quietly in the Windows System Tray with silent Windows login auto-start (`--tray`) and single-instance protection.
+            - **Streamlined Dashboard + System & Security Tab:** Cleaner Dashboard layout with daemon telemetry, tamper protection status, auto-start toggle, and update controls moved to **System & Security**.
+            - **Weekday & Weekend Study Schedules:** Per-day (`Mon–Sun`) chips, quick presets (`Daily`, `Sat & Sun`), and safe removal of inactive secondary windows.
+            - **In-App Auto-Updater:** Checks `latest.json` automatically and shows an interactive update modal with progress bar and automatic restart.
+            - **Buy Me a Coffee Support:** Added titlebar and System & Security support links opening in your default browser.
+            - **100% Offline Local Engine & Proxy Fixes:** Reliable IPv4-first local proxy, Vedantu CDN support, and 4–7s anti-End-Task recovery.
+
+            Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

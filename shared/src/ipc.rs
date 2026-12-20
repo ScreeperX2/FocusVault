@@ -69,6 +69,7 @@ pub struct RunningProcessInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DashboardSnapshot {
+    pub setup_completed: bool,
     pub schedule: ScheduleConfig,
     pub window_status: ActiveWindowStatus,
     pub whitelist: Vec<WhitelistEntry>,
@@ -96,6 +97,10 @@ pub enum IpcRequest {
     },
     UpdateSchedule {
         windows: Vec<ScheduleWindow>,
+    },
+    CompleteFirstTimeSetup {
+        windows: Vec<ScheduleWindow>,
+        whitelist_domains: Vec<String>,
     },
     /// Elevated CLI-only unlock initiation (requires secret key proof from protected vault path)
     RequestUnlock {

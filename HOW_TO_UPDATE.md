@@ -1,6 +1,14 @@
 # How to Ship a New FocusVault Release
 
-Every time you finish adding a new feature or fix, follow these 3 steps (or ask your AI assistant to run them):
+## Post-Feature Release Rule (Mandatory for AI Assistants)
+- **NEVER** automatically bump the version number, create a git tag, or push a release after finishing a feature or bug fix.
+- After completing any feature or fix, **stop and ask** with two options:
+  1. **Push code only** — Commit and push changes to `main` without bumping the version or triggering a new GitHub Release.
+  2. **Bump & release** — Suggest the next version (`1.1.0` for a new feature, `1.0.1` for a small bug fix), bump `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`, commit & push to `main`, and push the `vX.Y.Z` tag.
+
+---
+
+Every time you approve a release, follow these 3 steps (or ask your AI assistant to run them):
 
 ---
 

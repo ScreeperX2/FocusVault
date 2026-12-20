@@ -173,6 +173,32 @@ fn update_schedule(windows: Vec<ScheduleWindow>) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn complete_first_time_setup(
+    app: tauri::AppHandle,
+    windows: Vec<ScheduleWindow>,
+    whitelist_domains: Vec<String>,
+    enable_autostart: bool,
+) -> Result<String, String> {
+    let msg = match send_ipc_command(&IpcRequest::CompleteFirstTimeSetup {
+        windows,
+        whitelist_domains,
+    })? {
+        IpcResponse::Ok { message } => message,
+        IpcResponse::Error { message } => return Err(message),
+        _ => return Err("Unexpected daemon response".to_string()),
+    };
+
+    let mgr = app.autolaunch();
+    if enable_autostart {
+        let _ = mgr.enable();
+    } else {
+        let _ = mgr.disable();
+    }
+
+    Ok(msg)
+}
+
+#[tauri::command]
 fn browse_exe_file() -> Option<String> {
     unsafe {
         let mut file_buf = [0u16; 520];
@@ -566,6 +592,7 @@ fn main() {
         ))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.set_skip_taskbar(true);
@@ -651,6 +678,7 @@ fn main() {
             add_whitelist_domain,
             add_blocked_app,
             update_schedule,
+            complete_first_time_setup,
             browse_exe_file,
             graceful_close_ui,
             hide_to_tray,

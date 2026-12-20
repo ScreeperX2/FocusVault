@@ -35,10 +35,33 @@ pub const USAGE_LOG_FILENAME: &str = "fvusage.bin";
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VaultState {
     pub version: u32,
+    #[serde(default = "default_setup_completed_true")]
+    pub setup_completed: bool,
     pub schedule: ScheduleConfig,
     pub whitelist: Vec<WhitelistEntry>,
     pub blocked_apps: Vec<BlockedAppEntry>,
     pub pending_unlocks: Vec<PendingUnlock>,
+}
+
+fn default_setup_completed_true() -> bool {
+    true
+}
+
+impl VaultState {
+    /// Clean, unlocked state for brand-new installs (no hardcoded schedule or websites).
+    pub fn new_first_run() -> Self {
+        Self {
+            version: 3,
+            setup_completed: false,
+            schedule: ScheduleConfig {
+                windows: Vec::new(),
+                min_daily_minutes: 60,
+            },
+            whitelist: Vec::new(),
+            blocked_apps: Vec::new(),
+            pending_unlocks: Vec::new(),
+        }
+    }
 }
 
 impl Default for VaultState {
@@ -46,6 +69,7 @@ impl Default for VaultState {
         let now = Local::now().format("%Y-%m-%d %H:%M").to_string();
         Self {
             version: 3,
+            setup_completed: true,
             schedule: ScheduleConfig::default(),
             whitelist: vec![
                 WhitelistEntry {
@@ -271,5 +295,22 @@ mod tests {
             days: schedule::default_all_days(),
         }];
         assert!(schedule::validate_schedule_update(&cfg, &extended, now_inside).is_ok());
+    }
+
+    #[test]
+    fn test_first_run_is_empty_and_unlocked() {
+        let fresh = VaultState::new_first_run();
+        assert!(!fresh.setup_completed);
+        assert!(fresh.schedule.windows.is_empty());
+        assert!(fresh.whitelist.is_empty());
+        let status = schedule::evaluate_schedule(&fresh.schedule, Local::now());
+        assert!(!status.is_active);
+    }
+
+    #[test]
+    fn test_legacy_vault_defaults_setup_completed_true() {
+        let legacy_json = r#"{"version":3,"schedule":{"windows":[],"min_daily_minutes":180},"whitelist":[],"blocked_apps":[],"pending_unlocks":[]}"#;
+        let parsed: VaultState = serde_json::from_str(legacy_json).expect("should deserialize legacy");
+        assert!(parsed.setup_completed);
     }
 }

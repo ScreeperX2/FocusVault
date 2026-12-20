@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  Coffee,
   Cpu,
+  ExternalLink,
   Lock,
   RefreshCw,
   ShieldAlert,
@@ -12,6 +14,7 @@ import {
 import {
   getAutostartEnabled,
   installSystemService,
+  openSupportLink,
   setAutostartEnabled,
 } from "../lib/ipc";
 import { DashboardSnapshot, formatDurationHuman } from "../types/focusvault";
@@ -314,6 +317,33 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
             AppBlocker.exe ctl wait-and-unlock --type app --target discord.exe
           </code>
         </div>
+      </div>
+
+      {/* Support / Buy Me a Coffee About Footer */}
+      <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border border-amber-400/20">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-amber-300">
+            <Coffee className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-white">
+              FocusVault by Screeper
+            </div>
+            <div className="text-xs text-slate-400">
+              Free, open-source &amp; 100% offline. Enjoying distraction-free study sessions?
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void openSupportLink()}
+          className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-300 to-yellow-400 hover:from-amber-200 hover:to-yellow-300 shadow-[0_0_18px_-4px_rgba(251,191,36,0.5)] flex items-center gap-1.5 transition"
+        >
+          <Coffee className="w-3.5 h-3.5" />
+          <span>Support / Buy Me a Coffee</span>
+          <ExternalLink className="w-3 h-3 opacity-75" />
+        </button>
       </div>
     </div>
   );

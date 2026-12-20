@@ -195,7 +195,7 @@ pub fn validate_schedule_update(
         }
     }
 
-    let min_req = current.min_daily_minutes.max(MIN_DAILY_STUDY_MINUTES);
+    let min_req = current.min_daily_minutes.max(30);
     const DAY_NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     for wd in 0..7u8 {
         let day_total: u32 = proposed_windows
@@ -205,7 +205,7 @@ pub fn validate_schedule_update(
             .sum();
         if day_total < min_req {
             return Err(format!(
-                "Board exam lock requires at least {} minutes (3 hours) on {}; proposed total is {} minutes.",
+                "Study lock requires at least {} minutes on {}; proposed total is {} minutes.",
                 min_req, DAY_NAMES[wd as usize], day_total
             ));
         }

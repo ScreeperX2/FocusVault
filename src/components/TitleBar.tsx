@@ -1,6 +1,11 @@
 import React from "react";
-import { Minus, ShieldCheck, Square, X } from "lucide-react";
-import { closeWindow, minimizeWindow, toggleMaximizeWindow } from "../lib/ipc";
+import { Coffee, Minus, ShieldCheck, Square, X } from "lucide-react";
+import {
+  closeWindow,
+  minimizeWindow,
+  openSupportLink,
+  toggleMaximizeWindow,
+} from "../lib/ipc";
 
 export const TitleBar: React.FC = () => {
   return (
@@ -18,6 +23,16 @@ export const TitleBar: React.FC = () => {
       </div>
 
       <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => void openSupportLink()}
+          aria-label="Buy Me a Coffee"
+          title="Support / Buy Me a Coffee"
+          className="px-2 h-6 mr-1 rounded-md flex items-center gap-1 text-[11px] font-medium text-amber-300/90 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/25 transition"
+        >
+          <Coffee className="w-3 h-3" />
+          <span className="hidden sm:inline">Support</span>
+        </button>
         <button
           type="button"
           onClick={() => void minimizeWindow()}

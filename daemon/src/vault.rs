@@ -103,7 +103,7 @@ impl VaultManager {
             return state;
         }
 
-        let default_state = VaultState::default();
+        let default_state = VaultState::new_first_run();
         let _ = self.save_state(&default_state);
         default_state
     }

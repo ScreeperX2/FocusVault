@@ -199,6 +199,7 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
                 (ctx.cpu_pct_hundredths.load(Ordering::Relaxed) as f64) / 100.0;
 
             IpcResponse::DashboardState(DashboardSnapshot {
+                setup_completed: state.setup_completed,
                 schedule: state.schedule,
                 window_status,
                 whitelist: state.whitelist,
@@ -330,6 +331,88 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
                     }
                 }
                 Err(msg) => IpcResponse::Error { message: msg },
+            }
+        }
+
+        IpcRequest::CompleteFirstTimeSetup {
+            windows,
+            whitelist_domains,
+        } => {
+            if windows.is_empty() {
+                return IpcResponse::Error {
+                    message: "Please configure at least one study window.".to_string(),
+                };
+            }
+            for w in &windows {
+                if w.end_minute > 1440 || w.start_minute >= w.end_minute {
+                    return IpcResponse::Error {
+                        message: format!(
+                            "Invalid window '{}': end time must be after start time.",
+                            w.label
+                        ),
+                    };
+                }
+                if w.days.is_empty() {
+                    return IpcResponse::Error {
+                        message: format!(
+                            "Select at least one day of the week for '{}'.",
+                            w.label
+                        ),
+                    };
+                }
+            }
+
+            let min_day_total = (0..7u8)
+                .map(|wd| {
+                    windows
+                        .iter()
+                        .filter(|w| w.enabled && w.applies_to_day(wd))
+                        .map(|w| w.duration_minutes())
+                        .sum::<u32>()
+                })
+                .filter(|&m| m > 0)
+                .min()
+                .unwrap_or(0);
+
+            if min_day_total < 30 {
+                return IpcResponse::Error {
+                    message: "Study window duration must be at least 30 minutes.".to_string(),
+                };
+            }
+
+            let mut parsed_wl: Vec<WhitelistEntry> = Vec::new();
+            for raw in whitelist_domains {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                match normalize_domain(trimmed) {
+                    Ok(norm) => {
+                        if !parsed_wl.iter().any(|e| e.domain.eq_ignore_ascii_case(&norm)) {
+                            parsed_wl.push(WhitelistEntry {
+                                domain: norm,
+                                category: "User Study Site".to_string(),
+                                added_at: now_local.format("%Y-%m-%d %H:%M").to_string(),
+                                locked: true,
+                            });
+                        }
+                    }
+                    Err(msg) => return IpcResponse::Error { message: msg },
+                }
+            }
+
+            let mut state = ctx.state.write().unwrap();
+            state.schedule = focusvault_shared::schedule::ScheduleConfig {
+                windows,
+                min_daily_minutes: min_day_total.min(180).max(30),
+            };
+            state.whitelist = parsed_wl;
+            state.setup_completed = true;
+            if let Err(e) = ctx.vault.save_state(&state) {
+                return IpcResponse::Error { message: e };
+            }
+            IpcResponse::Ok {
+                message: "FocusVault configured and activated!".to_string(),
             }
         }
 

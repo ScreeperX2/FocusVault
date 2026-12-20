@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { BlockedAppsView } from "./components/BlockedAppsView";
 import { DashboardView } from "./components/DashboardView";
+import { FirstTimeSetupWizard } from "./components/FirstTimeSetupWizard";
 import { ScheduleView } from "./components/ScheduleView";
 import { SecurityView } from "./components/SecurityView";
 import { Sidebar } from "./components/Sidebar";
@@ -109,38 +110,42 @@ export const App: React.FC = () => {
   return (
     <div className="h-screen w-screen fv-ambient-bg flex flex-col overflow-hidden rounded-none border border-sky-300/10">
       <TitleBar />
-      <div className="flex flex-1 min-h-0">
-        <Sidebar
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          telemetry={snapshot.telemetry}
-        />
-        <main className="flex-1 overflow-y-auto fv-scroll p-5">
-          <div className="max-w-[1320px] mx-auto">
-            {activeTab === "dashboard" && (
-              <DashboardView snapshot={snapshot} connected={connected} />
-            )}
-            {activeTab === "schedule" && (
-              <ScheduleView snapshot={snapshot} onRefresh={refreshState} />
-            )}
-            {activeTab === "whitelist" && (
-              <WhitelistView snapshot={snapshot} onRefresh={refreshState} />
-            )}
-            {activeTab === "blocked" && (
-              <BlockedAppsView snapshot={snapshot} onRefresh={refreshState} />
-            )}
-            {activeTab === "usage" && <UsageView snapshot={snapshot} />}
-            {activeTab === "security" && (
-              <SecurityView
-                snapshot={snapshot}
-                onCheckUpdates={() => runUpdateCheck(false)}
-                checkingUpdates={checkingUpdates}
-                updateStatusMsg={updateStatusMsg}
-              />
-            )}
-          </div>
-        </main>
-      </div>
+      {connected && !snapshot.setup_completed ? (
+        <FirstTimeSetupWizard onActivated={refreshState} />
+      ) : (
+        <div className="flex flex-1 min-h-0">
+          <Sidebar
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            telemetry={snapshot.telemetry}
+          />
+          <main className="flex-1 overflow-y-auto fv-scroll p-5">
+            <div className="max-w-[1320px] mx-auto">
+              {activeTab === "dashboard" && (
+                <DashboardView snapshot={snapshot} connected={connected} />
+              )}
+              {activeTab === "schedule" && (
+                <ScheduleView snapshot={snapshot} onRefresh={refreshState} />
+              )}
+              {activeTab === "whitelist" && (
+                <WhitelistView snapshot={snapshot} onRefresh={refreshState} />
+              )}
+              {activeTab === "blocked" && (
+                <BlockedAppsView snapshot={snapshot} onRefresh={refreshState} />
+              )}
+              {activeTab === "usage" && <UsageView snapshot={snapshot} />}
+              {activeTab === "security" && (
+                <SecurityView
+                  snapshot={snapshot}
+                  onCheckUpdates={() => runUpdateCheck(false)}
+                  checkingUpdates={checkingUpdates}
+                  updateStatusMsg={updateStatusMsg}
+                />
+              )}
+            </div>
+          </main>
+        </div>
+      )}
 
       {updateInfo && (
         <UpdateModal

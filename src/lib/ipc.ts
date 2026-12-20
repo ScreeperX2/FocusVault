@@ -1,3 +1,4 @@
+import { SUPPORT_URL } from "./constants";
 import {
   DashboardSnapshot,
   DailyUsageRecord,
@@ -108,6 +109,27 @@ export async function updateSchedule(windows: ScheduleWindow[]): Promise<string>
   return tauriInvoke<string>("update_schedule", { windows });
 }
 
+export async function completeFirstTimeSetup(
+  windows: ScheduleWindow[],
+  whitelistDomains: string[],
+  enableAutostart: boolean
+): Promise<string> {
+  return tauriInvoke<string>("complete_first_time_setup", {
+    windows,
+    whitelistDomains,
+    enableAutostart,
+  });
+}
+
+export async function openSupportLink(): Promise<void> {
+  if (isTauriRuntime()) {
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(SUPPORT_URL);
+    return;
+  }
+  window.open(SUPPORT_URL, "_blank", "noopener,noreferrer");
+}
+
 export async function browseExeFile(): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   return tauriInvoke<string | null>("browse_exe_file");
@@ -133,6 +155,7 @@ function createStandbyFallback(): DashboardSnapshot {
   const isWeekend = todayMon0 === 5 || todayMon0 === 6;
 
   return {
+    setup_completed: true,
     schedule: {
       windows: [
         {
