@@ -49,11 +49,10 @@ jobs:
           releaseName: "FocusVault ${{ github.ref_name }}"
           releaseBody: |
             ## What's New in FocusVault ${{ github.ref_name }}
-            - **5-Minute Pre-Start Warning:** Sends a native desktop message 5 minutes before a study lock window starts so your work doesn't get interrupted unexpectedly.
-            - **Session-End Notification:** Sends a desktop message when your study session completes and non-study apps/websites unlock cleanly.
-            - **Usage History Logging:** Records pre-start warnings and session completion transitions in the daily activity timeline.
+            - **New FocusVault Brand Logo:** Updated the Windows executable icon (`icon.ico` / `icon.png`) and glassmorphic React UI branding across the title bar, sidebar, and First-Time Setup Wizard with the new amber-orange padlock & slate vault emblem.
+            - **Professional GitHub README & Demo Walkthrough:** Added live UI screenshots (`dashboard.png`, `security.png`) and an animated walkthrough GIF (`focusvault-demo.gif`).
 
-            *(Includes all v1.1.x fixes & features: Named Mutex daemon singleton, ordered UI polling, First-Time Setup Wizard, Silent Tray Auto-Start, Streamlined Dashboard + System & Security Tab, Weekday/Weekend Schedules, In-App Updater, and Buy Me a Coffee Support.)*
+            *(Includes all v1.2.0 and v1.1.x features & fixes: 5-Minute Pre-Start Warning, Session-End Notification, Usage History Logging, Named Mutex daemon singleton, ordered UI polling, First-Time Setup Wizard, Silent Tray Auto-Start, Weekday/Weekend Schedules, In-App Auto-Updater, and Buy Me a Coffee Support.)*
 
             Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.1] - 2026-12-25
+
+### Changed & Improved
+- **New FocusVault Brand Logo:** Updated the Windows executable icon (`icon.ico` / `icon.png`) and glassmorphic React UI branding across the title bar, sidebar, and First-Time Setup Wizard with the new amber-orange padlock & slate vault emblem.
+- **GitHub README & Live Walkthrough Media:** Updated `README.md` with captured application screenshots and an animated multi-screen walkthrough GIF.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added
