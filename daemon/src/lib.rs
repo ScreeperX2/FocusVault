@@ -13,7 +13,8 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use chrono::Local;
-use focusvault_shared::schedule::evaluate_schedule;
+use focusvault_shared::schedule::{evaluate_schedule, SessionAlertEvent, SessionAlertTracker};
+use focusvault_shared::usage::{MonitorEvent, MonitorEventKind};
 use focusvault_shared::{SERVICE_NAME, WATCHDOG_TASK_NAME};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
@@ -32,7 +33,7 @@ use windows_service::{define_windows_service, service_dispatcher};
 
 use crate::ipc_server::{spawn_ipc_server, DaemonSharedContext};
 use crate::network_guard::{NetworkGuard, NetworkGuardStatus};
-use crate::process_blocker::enforce_process_blocks;
+use crate::process_blocker::{enforce_process_blocks, notify_session_ended, notify_session_prestart};
 use crate::proxy::{spawn_forward_proxy, ProxySharedState};
 use crate::vault::{ensure_today_record, VaultManager};
 use crate::watchdog::{ensure_watchdog_task_registered, is_watchdog_task_present, run_watchdog_tick};
@@ -280,6 +281,7 @@ fn run_daemon_core(
     let mut tick_count: u64 = 0;
     let mut last_tick = Instant::now();
     let mut prev_study_active = false;
+    let mut alert_tracker = SessionAlertTracker::new();
     let mut reopen_ui_at: Option<Instant> = None;
 
     while !shutdown.load(Ordering::Relaxed) {
@@ -314,6 +316,50 @@ fn run_daemon_core(
         }
         if let Ok(mut wl) = proxy_shared.whitelist.write() {
             *wl = snapshot_state.whitelist.clone();
+        }
+
+        if let Some(alert) = alert_tracker.update(&win_status, now_local) {
+            match &alert {
+                SessionAlertEvent::PreStartWarning {
+                    label,
+                    start_minute,
+                    minutes_left,
+                } => {
+                    notify_session_prestart(label, *start_minute, *minutes_left);
+                }
+                SessionAlertEvent::SessionEnded { label } => {
+                    notify_session_ended(label);
+                }
+            }
+            if let Ok(mut db) = usage_db.write() {
+                ensure_today_record(&mut db, snapshot_state.schedule.min_daily_minutes);
+                let today_str = now_local.format("%Y-%m-%d").to_string();
+                if let Some(day) = db.days.iter_mut().find(|d| d.date == today_str) {
+                    let (target, rule_status, state_badge) = match alert {
+                        SessionAlertEvent::PreStartWarning {
+                            label,
+                            minutes_left,
+                            ..
+                        } => (
+                            label,
+                            format!("Study lock starting in ~{}m", minutes_left),
+                            "WARNING".to_string(),
+                        ),
+                        SessionAlertEvent::SessionEnded { label } => (
+                            label,
+                            "Study session ended cleanly".to_string(),
+                            "ENDED".to_string(),
+                        ),
+                    };
+                    day.push_event(MonitorEvent {
+                        timestamp: now_local.format("%H:%M:%S").to_string(),
+                        target,
+                        kind: MonitorEventKind::SystemLock,
+                        rule_status,
+                        state_badge,
+                    });
+                }
+            }
         }
 
         let (killed_apps, observed_procs) =

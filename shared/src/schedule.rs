@@ -236,3 +236,131 @@ pub fn validate_schedule_update(
         min_daily_minutes: min_req,
     })
 }
+
+pub const PRE_START_WARNING_SECS: u64 = 300;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionAlertEvent {
+    PreStartWarning {
+        label: String,
+        start_minute: u16,
+        minutes_left: u64,
+    },
+    SessionEnded {
+        label: String,
+    },
+}
+
+/// Tracks active/upcoming study lock transitions so the daemon fires
+/// a 5-minute pre-start warning and a session-complete notification once per session.
+#[derive(Debug, Default)]
+pub struct SessionAlertTracker {
+    was_active: bool,
+    last_active_label: String,
+    warned_key: Option<(u32, String, u16)>,
+}
+
+impl SessionAlertTracker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn update(
+        &mut self,
+        status: &ActiveWindowStatus,
+        now: DateTime<Local>,
+    ) -> Option<SessionAlertEvent> {
+        if status.is_active {
+            self.was_active = true;
+            self.last_active_label = status
+                .active_window
+                .as_ref()
+                .map(|w| w.label.clone())
+                .unwrap_or_else(|| "Study Session".to_string());
+            return None;
+        }
+
+        if self.was_active {
+            self.was_active = false;
+            let label = if self.last_active_label.trim().is_empty() {
+                "Study Session".to_string()
+            } else {
+                std::mem::take(&mut self.last_active_label)
+            };
+            return Some(SessionAlertEvent::SessionEnded { label });
+        }
+
+        if let Some(ref next) = status.next_window {
+            if status.seconds_until_next > 0 && status.seconds_until_next <= PRE_START_WARNING_SECS
+            {
+                let key = (now.ordinal(), next.id.clone(), next.start_minute);
+                if self.warned_key.as_ref() != Some(&key) {
+                    self.warned_key = Some(key);
+                    let minutes_left = status.seconds_until_next.div_ceil(60).clamp(1, 5);
+                    return Some(SessionAlertEvent::PreStartWarning {
+                        label: next.label.clone(),
+                        start_minute: next.start_minute,
+                        minutes_left,
+                    });
+                }
+            }
+        }
+
+        None
+    }
+}
+
+#[cfg(test)]
+mod alert_tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    #[test]
+    fn test_prestart_warning_and_session_end_alerts() {
+        let cfg = ScheduleConfig {
+            windows: vec![ScheduleWindow {
+                id: "s1".into(),
+                label: "Board Prep".into(),
+                start_minute: 17 * 60 + 30,
+                end_minute: 20 * 60 + 30,
+                enabled: true,
+                days: default_all_days(),
+            }],
+            min_daily_minutes: 180,
+        };
+        let mut tracker = SessionAlertTracker::new();
+
+        // 10 min before -> no alert
+        let t_early = Local.with_ymd_and_hms(2026, 12, 25, 17, 20, 0).unwrap();
+        assert_eq!(tracker.update(&evaluate_schedule(&cfg, t_early), t_early), None);
+
+        // 5 min before -> PreStartWarning fires once
+        let t_5m = Local.with_ymd_and_hms(2026, 12, 25, 17, 25, 0).unwrap();
+        assert_eq!(
+            tracker.update(&evaluate_schedule(&cfg, t_5m), t_5m),
+            Some(SessionAlertEvent::PreStartWarning {
+                label: "Board Prep".into(),
+                start_minute: 17 * 60 + 30,
+                minutes_left: 5,
+            })
+        );
+
+        // 2 min before -> no duplicate warning
+        let t_2m = Local.with_ymd_and_hms(2026, 12, 25, 17, 28, 0).unwrap();
+        assert_eq!(tracker.update(&evaluate_schedule(&cfg, t_2m), t_2m), None);
+
+        // Inside session -> no alert
+        let t_in = Local.with_ymd_and_hms(2026, 12, 25, 18, 0, 0).unwrap();
+        assert_eq!(tracker.update(&evaluate_schedule(&cfg, t_in), t_in), None);
+
+        // Session ends -> SessionEnded fires once
+        let t_end = Local.with_ymd_and_hms(2026, 12, 25, 20, 30, 0).unwrap();
+        assert_eq!(
+            tracker.update(&evaluate_schedule(&cfg, t_end), t_end),
+            Some(SessionAlertEvent::SessionEnded {
+                label: "Board Prep".into(),
+            })
+        );
+        assert_eq!(tracker.update(&evaluate_schedule(&cfg, t_end), t_end), None);
+    }
+}

@@ -18,7 +18,8 @@ use windows::Win32::System::Threading::{
     PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MESSAGEBOX_RESULT,
+    MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MESSAGEBOX_RESULT,
+    MESSAGEBOX_STYLE,
 };
 
 static LAST_TOAST_EPOCH: AtomicI64 = AtomicI64::new(0);
@@ -214,6 +215,30 @@ fn is_trackable_user_process(lower: &str) -> bool {
     )
 }
 
+/// Sends a 5-minute pre-start warning message so the user can wrap up before locks engage.
+pub fn notify_session_prestart(label: &str, start_minute: u16, minutes_left: u64) {
+    let h24 = (start_minute / 60) % 24;
+    let m = start_minute % 60;
+    let ampm = if h24 >= 12 { "PM" } else { "AM" };
+    let h12 = if h24 % 12 == 0 { 12 } else { h24 % 12 };
+    let title = format!("FocusVault — Starting in {} Min", minutes_left);
+    let body = format!(
+        "Study session '{}' starts in ~{} minute(s) at {}:{:02} {}.\n\nSave your work and finish any non-study tabs before FocusVault engages strict blocking.",
+        label, minutes_left, h12, m, ampm
+    );
+    send_desktop_popup(title, body, MB_OK | MB_ICONINFORMATION | MB_TOPMOST, 15);
+}
+
+/// Sends a completion message whenever a study lock session finishes.
+pub fn notify_session_ended(label: &str) {
+    let title = "FocusVault — Session Ended".to_string();
+    let body = format!(
+        "Your study session '{}' has finished.\n\nStrict app & website locks are now relaxed until your next scheduled window.",
+        label
+    );
+    send_desktop_popup(title, body, MB_OK | MB_ICONINFORMATION | MB_TOPMOST, 15);
+}
+
 /// Sends a non-blocking native Windows notification to the active desktop session
 /// (rate-limited to avoid flooding if an app auto-respawns).
 fn notify_blocked_app(app_name: &str, end_label: &str) {
@@ -229,7 +254,10 @@ fn notify_blocked_app(app_name: &str, end_label: &str) {
         "{} is blocked during your strict study session until {}. Stay focused on your board exam preparation!",
         app_name, end_label
     );
+    send_desktop_popup(title, body, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND, 6);
+}
 
+fn send_desktop_popup(title: String, body: String, style: MESSAGEBOX_STYLE, timeout_secs: u32) {
     std::thread::spawn(move || unsafe {
         let session_id = WTSGetActiveConsoleSessionId();
         if session_id == 0xFFFF_FFFF {
@@ -248,8 +276,8 @@ fn notify_blocked_app(app_name: &str, end_label: &str) {
             title_bytes,
             PWSTR(body_w.as_mut_ptr()),
             body_bytes,
-            MB_OK | MB_ICONWARNING | MB_SETFOREGROUND,
-            6,
+            style,
+            timeout_secs,
             &mut response,
             false,
         );
