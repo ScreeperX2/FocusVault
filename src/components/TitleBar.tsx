@@ -1,5 +1,6 @@
 import React from "react";
-import { Coffee, Minus, ShieldCheck, Square, X } from "lucide-react";
+import { Coffee, Minus, Square, X } from "lucide-react";
+import focusVaultLogo from "../assets/focusvault-logo.png";
 import {
   closeWindow,
   minimizeWindow,
@@ -14,9 +15,11 @@ export const TitleBar: React.FC = () => {
       className="h-9 flex items-center justify-between px-3.5 border-b border-sky-300/10 bg-[#070c18]/90 backdrop-blur-md select-none shrink-0"
     >
       <div className="flex items-center gap-2 pointer-events-none">
-        <div className="w-5 h-5 rounded-md bg-gradient-to-br from-cyan-400/25 to-fuchsia-500/25 border border-cyan-400/35 flex items-center justify-center">
-          <ShieldCheck className="w-3.5 h-3.5 text-cyan-300" />
-        </div>
+        <img
+          src={focusVaultLogo}
+          alt="FocusVault"
+          className="w-5 h-5 rounded-md border border-white/10 shrink-0"
+        />
         <span className="text-xs font-medium tracking-wide text-slate-300">
           FocusVault
         </span>

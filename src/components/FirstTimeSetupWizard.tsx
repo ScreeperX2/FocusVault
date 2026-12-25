@@ -4,9 +4,9 @@ import {
   Globe,
   Plus,
   Rocket,
-  ShieldCheck,
   X,
 } from "lucide-react";
+import focusVaultLogo from "../assets/focusvault-logo.png";
 import { completeFirstTimeSetup } from "../lib/ipc";
 import { ScheduleWindow } from "../types/focusvault";
 
@@ -113,9 +113,11 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
         className="glass-panel rounded-3xl max-w-2xl w-full p-6 md:p-7 space-y-6 border border-cyan-400/25 shadow-[0_0_50px_-12px_rgba(56,189,248,0.35)]"
       >
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400/25 via-blue-500/20 to-fuchsia-500/25 border border-cyan-300/40 flex items-center justify-center text-cyan-300 shrink-0">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
+          <img
+            src={focusVaultLogo}
+            alt="FocusVault"
+            className="w-11 h-11 rounded-2xl border border-white/15 shadow-[0_0_24px_-4px_rgba(245,158,11,0.4)] shrink-0"
+          />
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 mb-1.5">
               First-Time Setup · Unlocked

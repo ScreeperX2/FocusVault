@@ -5,9 +5,9 @@ import {
   CalendarClock,
   Globe,
   LayoutDashboard,
-  Shield,
   ShieldAlert,
 } from "lucide-react";
+import focusVaultLogo from "../assets/focusvault-logo.png";
 import { DaemonTelemetry, NavTab } from "../types/focusvault";
 
 interface SidebarProps {
@@ -38,14 +38,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="w-60 shrink-0 glass-sidebar flex flex-col justify-between p-4 select-none">
       <div>
         <div className="flex items-center gap-3 px-2 pt-1 pb-6">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/25 via-blue-500/20 to-fuchsia-500/25 border border-cyan-300/35 flex items-center justify-center shadow-[0_0_20px_-4px_rgba(62,230,255,0.45)]">
-            <Shield className="w-5 h-5 text-cyan-300" />
-          </div>
+          <img
+            src={focusVaultLogo}
+            alt="FocusVault"
+            className="w-10 h-10 rounded-xl shadow-[0_0_20px_-4px_rgba(245,158,11,0.38)] border border-white/10 shrink-0"
+          />
           <div>
             <div className="text-sm font-bold tracking-wider text-white">
               FOCUSVAULT
             </div>
-            <div className="text-[11px] text-slate-400">Study Lock v1.0</div>
+            <div className="text-[11px] text-slate-400">Study Lock v1.2</div>
           </div>
         </div>
 
