@@ -48,11 +48,12 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "FocusVault ${{ github.ref_name }}"
           releaseBody: |
-            ## What's Fixed in FocusVault ${{ github.ref_name }}
-            - **Fixed Schedule Glitching (Deleted Schedules Coming Back & Timer Jumping):** Added OS-level Win32 Named Mutexes (`FocusVaultDaemonMutex_v1` and `FocusVaultGuardianMutex_v1`) so only one background daemon and one guardian can ever bind to `\\.\pipe\FocusVaultIPC`—eliminating competing daemon instances that previously alternated old/new schedules and timers every second.
-            - **Fixed Schedule UI State Sync Race:** Added ordered refresh sequence guards in `App.tsx` and awaited state refresh before clearing `dirty` in `ScheduleView`.
+            ## What's New in FocusVault ${{ github.ref_name }}
+            - **5-Minute Pre-Start Warning:** Sends a native desktop message 5 minutes before a study lock window starts so your work doesn't get interrupted unexpectedly.
+            - **Session-End Notification:** Sends a desktop message when your study session completes and non-study apps/websites unlock cleanly.
+            - **Usage History Logging:** Records pre-start warnings and session completion transitions in the daily activity timeline.
 
-            *(Includes all v1.1.0 & v1.1.1 improvements: First-Time Setup Wizard, Silent Tray Auto-Start, Fixed Tray Reopen Loop, Streamlined Dashboard + System & Security Tab, Weekday/Weekend Schedules, In-App Updater, and Buy Me a Coffee Support.)*
+            *(Includes all v1.1.x fixes & features: Named Mutex daemon singleton, ordered UI polling, First-Time Setup Wizard, Silent Tray Auto-Start, Streamlined Dashboard + System & Security Tab, Weekday/Weekend Schedules, In-App Updater, and Buy Me a Coffee Support.)*
 
             Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false

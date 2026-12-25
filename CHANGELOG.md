@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0] - 2026-12-25
+
+### Added
+- **5-Minute Pre-Start Warning:** FocusVault now sends a native Windows desktop message 5 minutes before any scheduled study window begins (`SessionAlertTracker` + `notify_session_prestart`) so you can save your work and close non-study tabs before strict blocking activates.
+- **Session-End Notification:** Sends a desktop completion message (`notify_session_ended`) as soon as an active study window ends and normal app/web access resumes, while recording both transitions in daily usage history.
+
 ## [1.1.2] - 2026-12-20
 
 ### Fixed
