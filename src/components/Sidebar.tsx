@@ -49,7 +49,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="text-sm font-bold tracking-wider text-white">
               FOCUSVAULT
             </div>
-            <div className="text-[11px] text-stone-400">Study Lock v1.2</div>
+            <div className="text-[11px] text-stone-400">Study Lock v1.3</div>
           </div>
         </div>
 

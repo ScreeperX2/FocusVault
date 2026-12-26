@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0] - 2026-12-26
+
+### Added & Improved
+- **Obsidian & Molten Amber UI Theme:** Redesigned every dashboard, schedule, whitelist, blocked-app, usage, setup wizard, and update modal around FocusVault's dark obsidian and amber-gold palette.
+- **Doomsday Lock (Timed 24/7 Countdown Blackout):** Added a dedicated **Doomsday Lock** sidebar tab allowing users to seal any website domain or `.exe` application 24/7 until an exact chosen date and time, complete with live `DAYS : HRS : MIN : SEC` countdown cards.
+- **Custom Desktop Alert Toasts (`fv-toast`):** Replaced standard Windows dialog popups with a frameless, transparent, obsidian-amber desktop toast card for 5-minute pre-start warnings, session start, session completion, and blocked app alerts.
+- **Irreversible Lock Warning Modals:** Added clear **"Do At Your Own Risk"** confirmation dialogs before sealing schedules, blocking apps, locking whitelist domains, or starting Doomsday countdowns—explaining that active locks cannot be reverted mid-session, custom schedules can only be deleted after finishing, and all blocked apps/sites automatically return when the session ends.
+
 ## [1.2.1] - 2026-12-25
 
 ### Changed & Improved
