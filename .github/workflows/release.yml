@@ -49,9 +49,8 @@ jobs:
           releaseName: "FocusVault ${{ github.ref_name }}"
           releaseBody: |
             ## What's New in FocusVault ${{ github.ref_name }}
-            - **Mathematical 44.1 kHz Color Noise Studio (`Focus Audio`):** Real-time, zero-dependency generators with seamless equal-power loops for **White Noise**, **Pink Noise (`1/f`)**, **Brown / Red Noise (`1/f²`)**, and **Green Noise (`500 Hz` bandpass)**.
-            - **Ear-Safe Fade-In, Sleep Timer & Auto Session-End Fade-Out:** Smooth 2.5-minute fade-in when starting any noise, optional sleep/auto-stop timer (`15m–120m` or `∞ Loop`), and automatic fade-out 2.5 minutes before your study session finishes.
-            - **Sidebar Attribution:** Added `© 2026 Screeper` below `Engine`.
+            - **Session-Start Focus Noise Picker:** Automatically brings up the FocusVault window with a clean 4-noise selector (**White**, **Pink**, **Brown**, **Green**) and a **Skip** button whenever a study session begins.
+            - **Clearer Noise Labels:** Updated `Best for:` descriptions to practical study tasks (math, remembering notes, textbook reading, writing & diagrams).
 
             Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false

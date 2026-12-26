@@ -11,8 +11,8 @@ import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { ToastPopupView } from "./components/ToastPopupView";
 import { UpdateModal } from "./components/UpdateModal";
-import { ambientAudio, NoiseKind } from "./lib/ambientAudio";
-import { fetchDashboardState, showDesktopToast } from "./lib/ipc";
+import { ambientAudio, NOISE_PROFILES, NoiseKind } from "./lib/ambientAudio";
+import { fetchDashboardState, showDesktopToast, showMainWindow } from "./lib/ipc";
 import { AvailableUpdateInfo, checkForAppUpdate } from "./lib/updater";
 import { DashboardSnapshot, NavTab } from "./types/focusvault";
 
@@ -40,6 +40,7 @@ export const App: React.FC = () => {
   const [audioVolume, setAudioVolume] = useState(0.45);
   const [sleepMinutes, setSleepMinutes] = useState<number | null>(null);
   const [sleepRemainingSecs, setSleepRemainingSecs] = useState<number | null>(null);
+  const [sessionNoisePromptOpen, setSessionNoisePromptOpen] = useState(false);
 
   const handleToggleNoise = useCallback(
     (kind: NoiseKind) => {
@@ -127,6 +128,10 @@ export const App: React.FC = () => {
         } else {
           lastAlertSeqRef.current = latest.seq;
           void showDesktopToast(latest);
+          if (latest.kind === "Started") {
+            void showMainWindow();
+            setSessionNoisePromptOpen(true);
+          }
         }
       }
     }
@@ -269,6 +274,55 @@ export const App: React.FC = () => {
         onClose={() => setPaletteOpen(false)}
         onSelectTab={setActiveTab}
       />
+
+      {sessionNoisePromptOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose a study noise"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-[#100d0a] border border-amber-400/40 shadow-[0_20px_56px_rgba(0,0,0,0.88)] p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-bold tracking-[0.16em] uppercase text-amber-300">
+                  Session Started
+                </div>
+                <h2 className="text-base font-bold text-white mt-0.5">
+                  Pick a focus noise?
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSessionNoisePromptOpen(false)}
+                className="px-2 py-1 rounded-lg text-xs text-stone-400 hover:text-white hover:bg-white/10 transition"
+                aria-label="Skip"
+              >
+                Skip
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {NOISE_PROFILES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    ambientAudio.play(p.id, true);
+                    setActiveNoise(p.id);
+                    setSleepRemainingSecs(sleepMinutes !== null ? sleepMinutes * 60 : null);
+                    setSessionNoisePromptOpen(false);
+                  }}
+                  className="px-3 py-2.5 rounded-xl bg-stone-950/90 hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/45 text-left transition"
+                >
+                  <div className="text-xs font-bold text-white">{p.name.replace(" / Red Noise", "")}</div>
+                  <div className="text-[10px] text-amber-300/85 mt-0.5">{p.formula}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {updateInfo && (
         <UpdateModal

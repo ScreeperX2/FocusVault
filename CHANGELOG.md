@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.1] - 2026-12-26
+
+### Added & Improved
+- **Session-Start Focus Noise Picker:** When a scheduled study session starts, FocusVault brings the dashboard to the foreground and displays a clean 4-noise selector (**White**, **Pink**, **Brown**, **Green**) with a **Skip** button.
+- **Clearer Noise Descriptions:** Updated `Best for:` labels under each color noise to relatable study tasks (math, remembering notes, textbook reading, writing answers & diagrams).
+
 ## [1.5.0] - 2026-12-26
 
 ### Added & Improved

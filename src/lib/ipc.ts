@@ -29,6 +29,11 @@ export async function toggleMaximizeWindow(): Promise<void> {
   await getCurrentWindow().toggleMaximize();
 }
 
+export async function showMainWindow(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await tauriInvoke<void>("show_main_window");
+}
+
 export async function closeWindow(): Promise<void> {
   if (!isTauriRuntime()) return;
   await tauriInvoke<void>("hide_to_tray");

@@ -414,6 +414,17 @@ fn hide_to_tray(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn show_main_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_skip_taskbar(true);
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+    Ok(())
+}
+
 /// One-click UAC elevation to install AppBlocker.exe as the hardened LocalSystem Windows Service.
 #[tauri::command]
 fn install_system_service() -> Result<String, String> {
@@ -839,6 +850,7 @@ fn main() {
             browse_exe_file,
             graceful_close_ui,
             hide_to_tray,
+            show_main_window,
             install_system_service,
             get_autostart_enabled,
             set_autostart_enabled,

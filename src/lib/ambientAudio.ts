@@ -17,7 +17,7 @@ export const NOISE_PROFILES: NoiseProfile[] = [
     formula: "Equal energy / freq",
     tagline: "Crisp uniform spectrum",
     effect: "Masks sudden voices, traffic, and alerts evenly across every audible frequency.",
-    bestFor: "Noisy rooms & mock tests",
+    bestFor: "Solving tough math problems & ignoring chatter",
     accent: "from-stone-200/20 to-stone-500/20",
   },
   {
@@ -26,7 +26,7 @@ export const NOISE_PROFILES: NoiseProfile[] = [
     formula: "1/f filter",
     tagline: "Softer, rain-like",
     effect: "Equal energy per octave — smooths harsh highs and supports steady memory retention.",
-    bestFor: "Long revision & note-taking",
+    bestFor: "Remembering notes, definitions & long chapters",
     accent: "from-rose-400/20 to-amber-500/20",
   },
   {
@@ -35,7 +35,7 @@ export const NOISE_PROFILES: NoiseProfile[] = [
     formula: "1/f² integration",
     tagline: "Deep rumble / waterfall",
     effect: "Heavy low-frequency warmth that quiets racing thoughts and masks deep ambient noise.",
-    bestFor: "Deep reading & calm focus",
+    bestFor: "Deep textbook reading & calming stress",
     accent: "from-amber-500/25 to-orange-700/20",
   },
   {
@@ -44,7 +44,7 @@ export const NOISE_PROFILES: NoiseProfile[] = [
     formula: "Bandpass @ 500 Hz",
     tagline: "Nature / background hum",
     effect: "Centered around 500 Hz like distant wind and foliage — soothing without fatigue.",
-    bestFor: "Extended board-exam study blocks",
+    bestFor: "Writing answers, diagrams & calm steady study",
     accent: "from-emerald-400/20 to-amber-500/15",
   },
 ];
