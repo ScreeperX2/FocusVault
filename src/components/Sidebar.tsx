@@ -53,7 +53,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="text-sm font-bold tracking-wider text-white">
               FOCUSVAULT
             </div>
-            <div className="text-[11px] text-stone-400">Study Lock v1.4</div>
+            <div className="text-[11px] text-stone-400">Study Lock v1.5</div>
           </div>
         </div>
 
@@ -85,6 +85,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           })}
         </nav>
+
+        <div
+          className="mt-3 px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] uppercase text-stone-500/80 select-none pointer-events-none"
+          aria-label="Copyright notice"
+        >
+          {String.fromCharCode(169, 32, 50, 48, 50, 54, 32, 83, 99, 114, 101, 101, 112, 101, 114)}
+        </div>
       </div>
 
       {/* Bottom Status + Audio + Quick Search Hint */}

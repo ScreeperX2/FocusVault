@@ -49,12 +49,9 @@ jobs:
           releaseName: "FocusVault ${{ github.ref_name }}"
           releaseBody: |
             ## What's New in FocusVault ${{ github.ref_name }}
-            - **Focus Audio (Offline Ambient Soundscapes):** Built-in seamless **Brown, Pink, White, Violet (Purple), Blue, and Soft Rain** noises that keep playing when minimized to the system tray.
-            - **Clean Navigation + Unified `Engine` Hub:** Consolidated proxy telemetry, Active Block Table, Allowed Websites, and PC Usage Logs into the single `Engine` tab; renamed **Doomsday Lock** to **App Unblock Countdown**.
-            - **Exam Milestones & Interactive Charts:** Add your own exam paper dates directly on the Dashboard (`XXd : HH:MM:SS`) and hover the Study Session Activity graph for live slot stats.
-            - **Safety & Parent Controls:** Hard-blocked critical Windows files/processes, multi-step safety confirmations for risky utilities/browsers, **Parent PIN Lock**, **5-Min Dry-Run Preview**, **10s Undo Window**, **Emergency Recovery Sheet**, **Focus Streak Heatmap**, and **Weekly Digest Export**.
-            - **Fixed Toast UI Freeze & White Borders:** Notifications now run in an isolated transparent helper process with a clean, rounded obsidian-amber card.
-            - **`Ctrl+K` Command Palette:** Quick jump across all tabs from the keyboard.
+            - **Mathematical 44.1 kHz Color Noise Studio (`Focus Audio`):** Real-time, zero-dependency generators with seamless equal-power loops for **White Noise**, **Pink Noise (`1/f`)**, **Brown / Red Noise (`1/f²`)**, and **Green Noise (`500 Hz` bandpass)**.
+            - **Ear-Safe Fade-In, Sleep Timer & Auto Session-End Fade-Out:** Smooth 2.5-minute fade-in when starting any noise, optional sleep/auto-stop timer (`15m–120m` or `∞ Loop`), and automatic fade-out 2.5 minutes before your study session finishes.
+            - **Sidebar Attribution:** Added `© 2026 Screeper` below `Engine`.
 
             Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false

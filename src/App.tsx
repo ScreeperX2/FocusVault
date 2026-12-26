@@ -38,21 +38,58 @@ export const App: React.FC = () => {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [activeNoise, setActiveNoise] = useState<NoiseKind | null>(null);
   const [audioVolume, setAudioVolume] = useState(0.45);
+  const [sleepMinutes, setSleepMinutes] = useState<number | null>(null);
+  const [sleepRemainingSecs, setSleepRemainingSecs] = useState<number | null>(null);
 
-  const handleToggleNoise = useCallback((kind: NoiseKind) => {
-    if (ambientAudio.getActive() === kind) {
-      ambientAudio.stop();
-      setActiveNoise(null);
-    } else {
-      ambientAudio.play(kind);
-      setActiveNoise(kind);
-    }
-  }, []);
+  const handleToggleNoise = useCallback(
+    (kind: NoiseKind) => {
+      if (ambientAudio.getActive() === kind) {
+        ambientAudio.stop();
+        setActiveNoise(null);
+        setSleepRemainingSecs(null);
+      } else {
+        ambientAudio.play(kind, true);
+        setActiveNoise(kind);
+        setSleepRemainingSecs(sleepMinutes !== null ? sleepMinutes * 60 : null);
+      }
+    },
+    [sleepMinutes]
+  );
 
   const handleStopNoise = useCallback(() => {
     ambientAudio.stop();
     setActiveNoise(null);
+    setSleepRemainingSecs(null);
   }, []);
+
+  const handleSetSleepMinutes = useCallback((mins: number | null) => {
+    setSleepMinutes(mins);
+    if (ambientAudio.getActive()) {
+      setSleepRemainingSecs(mins !== null ? mins * 60 : null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeNoise || sleepRemainingSecs === null) return;
+    if (sleepRemainingSecs <= 0) {
+      handleStopNoise();
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setSleepRemainingSecs((prev) => (prev !== null ? Math.max(0, prev - 1) : null));
+    }, 1000);
+    return () => window.clearTimeout(t);
+  }, [activeNoise, sleepRemainingSecs, handleStopNoise]);
+
+  useEffect(() => {
+    if (!activeNoise || !snapshot) return;
+    const { is_active, remaining_seconds } = snapshot.window_status;
+    if (is_active && remaining_seconds > 0 && remaining_seconds <= 150) {
+      ambientAudio.fadeOutForSessionEnd(remaining_seconds);
+    } else if (is_active && remaining_seconds === 0) {
+      handleStopNoise();
+    }
+  }, [activeNoise, snapshot, handleStopNoise]);
 
   const handleVolumeChange = useCallback((vol: number) => {
     setAudioVolume(vol);
@@ -205,9 +242,12 @@ export const App: React.FC = () => {
                 <AmbientAudioView
                   activeNoise={activeNoise}
                   volume={audioVolume}
+                  sleepMinutes={sleepMinutes}
+                  sleepRemainingSecs={sleepRemainingSecs}
                   onToggleNoise={handleToggleNoise}
                   onStop={handleStopNoise}
                   onVolumeChange={handleVolumeChange}
+                  onSetSleepMinutes={handleSetSleepMinutes}
                 />
               )}
               {activeTab === "engine" && (

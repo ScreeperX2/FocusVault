@@ -1,8 +1,9 @@
-export type NoiseKind = "brown" | "pink" | "white" | "violet" | "blue" | "rain";
+export type NoiseKind = "white" | "pink" | "brown" | "green";
 
 export interface NoiseProfile {
   id: NoiseKind;
   name: string;
+  formula: string;
   tagline: string;
   effect: string;
   bestFor: string;
@@ -11,62 +12,54 @@ export interface NoiseProfile {
 
 export const NOISE_PROFILES: NoiseProfile[] = [
   {
-    id: "brown",
-    name: "Brown Noise",
-    tagline: "Deep warm rumble",
-    effect: "Lowers cortisol & silences sharp background distractions with a waterfall-like bass.",
-    bestFor: "Deep reading & calm focus",
-    accent: "from-amber-500/25 to-orange-700/20",
+    id: "white",
+    name: "White Noise",
+    formula: "Equal energy / freq",
+    tagline: "Crisp uniform spectrum",
+    effect: "Masks sudden voices, traffic, and alerts evenly across every audible frequency.",
+    bestFor: "Noisy rooms & mock tests",
+    accent: "from-stone-200/20 to-stone-500/20",
   },
   {
     id: "pink",
     name: "Pink Noise",
-    tagline: "Balanced soft static",
-    effect: "Equal energy per octave — smooths out room noise and supports memory retention.",
+    formula: "1/f filter",
+    tagline: "Softer, rain-like",
+    effect: "Equal energy per octave — smooths harsh highs and supports steady memory retention.",
     bestFor: "Long revision & note-taking",
     accent: "from-rose-400/20 to-amber-500/20",
   },
   {
-    id: "white",
-    name: "White Noise",
-    tagline: "Crisp full-spectrum mask",
-    effect: "Masks sudden voices, traffic, and phone pings uniformly across every frequency.",
-    bestFor: "Noisy rooms & test practice",
-    accent: "from-stone-200/20 to-stone-500/20",
+    id: "brown",
+    name: "Brown / Red Noise",
+    formula: "1/f² integration",
+    tagline: "Deep rumble / waterfall",
+    effect: "Heavy low-frequency warmth that quiets racing thoughts and masks deep ambient noise.",
+    bestFor: "Deep reading & calm focus",
+    accent: "from-amber-500/25 to-orange-700/20",
   },
   {
-    id: "violet",
-    name: "Violet (Purple) Noise",
-    tagline: "High-clarity airy hiss",
-    effect: "Gentle upper-frequency shimmer that cuts mental fog and keeps alertness sharp.",
-    bestFor: "Late-night alertness & quick review",
-    accent: "from-violet-400/25 to-fuchsia-500/15",
-  },
-  {
-    id: "blue",
-    name: "Blue Noise",
-    tagline: "Light crisp focus tone",
-    effect: "Bright, smooth acoustic texture that counters drowsiness without harshness.",
-    bestFor: "Flashcards & formula drills",
-    accent: "from-sky-400/20 to-amber-400/15",
-  },
-  {
-    id: "rain",
-    name: "Soft Rain",
-    tagline: "Organic filtered rainfall",
-    effect: "Slowly undulating ambient rain layer — zero lyrics, zero beats, pure calm.",
-    bestFor: "Exam prep & stress relief",
-    accent: "from-amber-300/20 to-teal-500/15",
+    id: "green",
+    name: "Green Noise",
+    formula: "Bandpass @ 500 Hz",
+    tagline: "Nature / background hum",
+    effect: "Centered around 500 Hz like distant wind and foliage — soothing without fatigue.",
+    bestFor: "Extended board-exam study blocks",
+    accent: "from-emerald-400/20 to-amber-500/15",
   },
 ];
+
+const SAMPLE_RATE = 44100;
+const LOOP_SECONDS = 6;
+const EAR_SAFE_FADE_IN_SECS = 150; // 2.5 minutes gentle fade-in
 
 class AmbientAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private source: AudioBufferSourceNode | null = null;
-  private lfo: OscillatorNode | null = null;
   private current: NoiseKind | null = null;
   private volume = 0.45;
+  private fadingOutForSessionEnd = false;
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
@@ -74,9 +67,9 @@ class AmbientAudioEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext })
           .webkitAudioContext;
-      this.ctx = new AC();
+      this.ctx = new AC({ sampleRate: SAMPLE_RATE });
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.volume;
+      this.masterGain.gain.value = 0;
       this.masterGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === "suspended") {
@@ -86,80 +79,70 @@ class AmbientAudioEngine {
   }
 
   private buildBuffer(ctx: AudioContext, kind: NoiseKind): AudioBuffer {
-    const sampleRate = ctx.sampleRate;
-    const length = sampleRate * 4; // seamless 4s loop
-    const buffer = ctx.createBuffer(2, length, sampleRate);
+    const length = ctx.sampleRate * LOOP_SECONDS;
+    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
 
     for (let ch = 0; ch < 2; ch++) {
       const out = buffer.getChannelData(ch);
-      let lastOut = 0;
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-      let prevWhite = 0;
 
-      for (let i = 0; i < length; i++) {
-        const white = Math.random() * 2 - 1;
-        if (kind === "white") {
-          out[i] = white * 0.28;
-        } else if (kind === "brown") {
-          lastOut = (lastOut + 0.02 * white) / 1.02;
-          out[i] = lastOut * 2.8;
-        } else if (kind === "pink" || kind === "rain") {
+      if (kind === "white") {
+        // Equal energy per frequency: y[n] = U(-1, 1)
+        for (let i = 0; i < length; i++) {
+          out[i] = (Math.random() * 2 - 1) * 0.24;
+        }
+      } else if (kind === "pink" || kind === "green") {
+        // Paul Kellet 1/f pink filter
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
           b0 = 0.99886 * b0 + white * 0.0555179;
           b1 = 0.99332 * b1 + white * 0.0750759;
           b2 = 0.96900 * b2 + white * 0.1538520;
           b3 = 0.86650 * b3 + white * 0.3104856;
           b4 = 0.55000 * b4 + white * 0.5329522;
           b5 = -0.7616 * b5 - white * 0.0168980;
-          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.085;
           b6 = white * 0.115926;
-          out[i] = kind === "rain" ? pink * 1.15 : pink;
-        } else if (kind === "violet") {
-          const diff = white - prevWhite;
-          prevWhite = white;
-          out[i] = diff * 0.14;
-        } else if (kind === "blue") {
-          const blue = (white - prevWhite * 0.5) * 0.19;
-          prevWhite = white;
-          out[i] = blue;
+          out[i] = pink;
+        }
+      } else {
+        // Brown / Red Noise: 1/f² leaky integration filter
+        let last = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.02 * white) / 1.02;
+          out[i] = last * 3.1;
         }
       }
 
-      // Crossfade loop seam (first/last 256 samples) so zero pop ever occurs
-      const fade = 256;
+      // Click-free equal-power crossfade across the loop seam
+      const fade = 1024;
       for (let i = 0; i < fade; i++) {
         const t = i / fade;
-        out[length - fade + i] = out[length - fade + i] * (1 - t) + out[i] * t;
+        const a = Math.cos(t * Math.PI * 0.5);
+        const b = Math.sin(t * Math.PI * 0.5);
+        out[length - fade + i] = out[length - fade + i] * a + out[i] * b;
       }
     }
 
     return buffer;
   }
 
-  play(kind: NoiseKind): void {
-    this.stop();
+  play(kind: NoiseKind, gentleFadeIn = true): void {
+    this.stopImmediate();
     const ctx = this.ensureContext();
     const src = ctx.createBufferSource();
     src.buffer = this.buildBuffer(ctx, kind);
     src.loop = true;
 
     const filter = ctx.createBiquadFilter();
-    if (kind === "rain") {
+    if (kind === "green") {
+      // Bandpass centered at 500 Hz for natural ambient hum
       filter.type = "bandpass";
-      filter.frequency.value = 950;
-      filter.Q.value = 0.45;
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.frequency.value = 0.14;
-      lfoGain.gain.value = 260;
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      lfo.start();
-      this.lfo = lfo;
+      filter.frequency.value = 500;
+      filter.Q.value = 0.85;
     } else if (kind === "brown") {
       filter.type = "lowpass";
-      filter.frequency.value = 520;
-    } else if (kind === "violet" || kind === "blue") {
-      filter.type = "highpass";
       filter.frequency.value = 420;
     } else {
       filter.type = "allpass";
@@ -167,38 +150,80 @@ class AmbientAudioEngine {
 
     src.connect(filter);
     filter.connect(this.masterGain!);
-    src.start();
 
+    const now = ctx.currentTime;
+    const gain = this.masterGain!.gain;
+    gain.cancelScheduledValues(now);
+    if (gentleFadeIn) {
+      // Start softly so ears adjust over 2.5 minutes without fatigue
+      gain.setValueAtTime(Math.min(0.015, this.volume), now);
+      gain.linearRampToValueAtTime(this.volume, now + EAR_SAFE_FADE_IN_SECS);
+    } else {
+      gain.setValueAtTime(0.001, now);
+      gain.linearRampToValueAtTime(this.volume, now + 0.6);
+    }
+
+    src.start();
     this.source = src;
     this.current = kind;
+    this.fadingOutForSessionEnd = false;
   }
 
-  stop(): void {
+  fadeOutForSessionEnd(durationSecs: number): void {
+    if (!this.ctx || !this.masterGain || !this.source || this.fadingOutForSessionEnd) {
+      return;
+    }
+    this.fadingOutForSessionEnd = true;
+    const now = this.ctx.currentTime;
+    const gain = this.masterGain.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(Math.max(0.0001, gain.value), now);
+    gain.linearRampToValueAtTime(0, now + Math.max(2, durationSecs));
+  }
+
+  stop(fadeSecs = 0.65): void {
+    if (!this.ctx || !this.masterGain || !this.source) {
+      this.stopImmediate();
+      return;
+    }
+    const srcToStop = this.source;
+    const now = this.ctx.currentTime;
+    const gain = this.masterGain.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(Math.max(0.0001, gain.value), now);
+    gain.linearRampToValueAtTime(0, now + fadeSecs);
+    this.source = null;
+    this.current = null;
+    this.fadingOutForSessionEnd = false;
+    window.setTimeout(() => {
+      try {
+        srcToStop.stop();
+        srcToStop.disconnect();
+      } catch {
+        // ignore
+      }
+    }, Math.ceil(fadeSecs * 1000) + 80);
+  }
+
+  private stopImmediate(): void {
     if (this.source) {
       try {
         this.source.stop();
         this.source.disconnect();
       } catch {
-        // ignore already stopped
+        // ignore
       }
       this.source = null;
     }
-    if (this.lfo) {
-      try {
-        this.lfo.stop();
-        this.lfo.disconnect();
-      } catch {
-        // ignore
-      }
-      this.lfo = null;
-    }
     this.current = null;
+    this.fadingOutForSessionEnd = false;
   }
 
   setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+    if (this.masterGain && this.ctx && !this.fadingOutForSessionEnd) {
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.08);
     }
   }
 

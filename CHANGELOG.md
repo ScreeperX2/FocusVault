@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.0] - 2026-12-26
+
+### Added & Improved
+- **Mathematical 44.1 kHz Color Noise Studio (`Focus Audio`):** Replaced the old ambient set with four real-time, zero-dependency mathematical generators featuring equal-power seamless loops:
+  - **White Noise** (equal energy per frequency)
+  - **Pink Noise** (Paul Kellet `1/f` filter — softer, rain-like)
+  - **Brown / Red Noise** (`1/f²` integration filter — deep rumble/waterfall)
+  - **Green Noise** (bandpass-filtered around `500 Hz` — nature/background hum)
+- **Ear-Safe Fade-In, Auto Session-End Fade-Out & Sleep Timer:** Gentle 2.5-minute fade-in on start, smooth fade-out 2.5 minutes before an active study session ends, plus optional sleep/auto-stop timer (`∞ Loop`, `15m`, `30m`, `60m`, `90m`, `120m`).
+- **Hardcoded Sidebar Attribution:** Added `© 2026 Screeper` directly below `Engine` in the sidebar.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added & Improved
