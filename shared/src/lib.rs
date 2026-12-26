@@ -6,7 +6,7 @@ pub mod usage;
 use chrono::Local;
 use serde::{Deserialize, Serialize};
 
-use crate::ipc::{BlockedAppEntry, CustomLockdownRule, LockdownTargetKind, PendingUnlock, WhitelistEntry};
+use crate::ipc::{BlockedAppEntry, CustomLockdownRule, ExamMilestone, LockdownTargetKind, PendingUnlock, WhitelistEntry};
 use crate::schedule::ScheduleConfig;
 use crate::usage::DailyUsageRecord;
 
@@ -43,6 +43,14 @@ pub struct VaultState {
     pub pending_unlocks: Vec<PendingUnlock>,
     #[serde(default)]
     pub custom_lockdowns: Vec<CustomLockdownRule>,
+    #[serde(default)]
+    pub exam_milestones: Vec<ExamMilestone>,
+    #[serde(default)]
+    pub parent_pin_hash: Option<String>,
+    #[serde(default)]
+    pub dry_run_until_epoch: i64,
+    #[serde(default)]
+    pub last_seen_utc_epoch: i64,
 }
 
 fn default_setup_completed_true() -> bool {
@@ -63,6 +71,10 @@ impl VaultState {
             blocked_apps: Vec::new(),
             pending_unlocks: Vec::new(),
             custom_lockdowns: Vec::new(),
+            exam_milestones: Vec::new(),
+            parent_pin_hash: None,
+            dry_run_until_epoch: 0,
+            last_seen_utc_epoch: 0,
         }
     }
 }
@@ -145,6 +157,10 @@ impl Default for VaultState {
             blocked_apps: Vec::new(),
             pending_unlocks: Vec::new(),
             custom_lockdowns: Vec::new(),
+            exam_milestones: Vec::new(),
+            parent_pin_hash: None,
+            dry_run_until_epoch: 0,
+            last_seen_utc_epoch: 0,
         }
     }
 }

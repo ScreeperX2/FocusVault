@@ -23,6 +23,16 @@
   box-sizing: border-box;
 }
 
+.fv-body {
+  background: #0b0a08;
+}
+
+html.fv-toast-root,
+html.fv-toast-root body {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

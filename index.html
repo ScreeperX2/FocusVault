@@ -6,8 +6,17 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/png" href="/src/assets/focusvault-logo.png" />
     <title>FocusVault — Study Lock</title>
+    <script>
+      if (
+        location.search.indexOf("toast=1") !== -1 ||
+        location.hash.indexOf("toast=") !== -1
+      ) {
+        document.documentElement.style.background = "transparent";
+        document.documentElement.classList.add("fv-toast-root");
+      }
+    </script>
   </head>
-  <body class="bg-[#0b0a08] text-stone-100 antialiased selection:bg-amber-500/30 selection:text-amber-100 overflow-hidden">
+  <body class="fv-body text-stone-100 antialiased selection:bg-amber-500/30 selection:text-amber-100 overflow-hidden">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

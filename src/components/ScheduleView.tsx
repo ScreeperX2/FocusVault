@@ -372,14 +372,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
       <AmberWarningModal
         open={confirmSealOpen}
-        title="Seal This Study Schedule?"
-        description="Saving seals these time windows inside FocusVault's protected daemon."
-        bulletNotes={[
-          "Do at your own risk: once a scheduled window begins, it cannot be shortened, paused, or cancelled until it ends.",
-          "Custom schedules can only be deleted after the scheduled session finishes.",
-          "All blocked apps and websites automatically return once each scheduled window ends.",
-        ]}
-        confirmLabel="Save & Seal Schedule"
+        title="Seal Timetable?"
+        riskStatement="Active schedules cannot be reverted or shortened mid-session. Custom blocks delete only after ending."
+        assuranceStatement="All apps & sites automatically return when the schedule ends."
+        confirmLabel="Seal Schedule"
         busy={saving}
         onConfirm={() => void handleConfirmSave()}
         onCancel={() => setConfirmSealOpen(false)}

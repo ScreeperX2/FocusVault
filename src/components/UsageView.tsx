@@ -61,6 +61,39 @@ export const UsageView: React.FC<UsageViewProps> = ({ snapshot }) => {
     Math.round((activeRecord.study_window_completed_secs / studyGoalSecs) * 100)
   );
 
+  const handleExportWeeklyDigest = () => {
+    const recent = history.slice(0, 7);
+    const totalStudyMins = Math.round(
+      recent.reduce((s, d) => s + d.study_window_completed_secs, 0) / 60
+    );
+    const totalBlocked = recent.reduce(
+      (s, d) => s + d.blocked_app_events + d.blocked_site_events,
+      0
+    );
+    const rows = recent
+      .map(
+        (d) =>
+          `<tr><td>${d.date}</td><td>${formatDurationHuman(d.study_window_completed_secs)}</td><td>${d.blocked_app_events}</td><td>${d.blocked_site_events}</td></tr>`
+      )
+      .join("");
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>FocusVault Weekly Report</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:720px;margin:36px auto;color:#111}
+h1{border-bottom:2px solid #f59e0b;padding-bottom:8px}
+table{width:100%;border-collapse:collapse;margin-top:16px}
+th,td{padding:8px 10px;border-bottom:1px solid #ddd;text-align:left}</style></head>
+<body><h1>FocusVault — Weekly Focus Digest</h1>
+<p>Total study time (last ${recent.length} days): <strong>${totalStudyMins} min</strong> · Distractions blocked: <strong>${totalBlocked}</strong></p>
+<table><thead><tr><th>Date</th><th>Study Completed</th><th>App Kills</th><th>Sites Dropped</th></tr></thead><tbody>${rows}</tbody></table>
+<p style="font-size:12px;color:#666;margin-top:20px">100% offline report generated locally by FocusVault.</p></body></html>`;
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `FocusVault-Weekly-Report-${snapshot.today_usage.date}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-4">
       {/* Header + Daily Session Selector */}
@@ -69,10 +102,15 @@ export const UsageView: React.FC<UsageViewProps> = ({ snapshot }) => {
           <h1 className="text-xl font-bold text-white tracking-tight">
             Daily PC Usage &amp; Session Logs
           </h1>
-          <p className="text-xs text-slate-400">
-            A fresh session record is automatically initialized every calendar day
-          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleExportWeeklyDigest}
+          className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/35 transition"
+        >
+          Export Weekly Digest
+        </button>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {history.map((day) => {
@@ -91,6 +129,37 @@ export const UsageView: React.FC<UsageViewProps> = ({ snapshot }) => {
                 <Calendar className="w-3.5 h-3.5 text-amber-300" />
                 <span>{day.date}</span>
               </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Session Metadata Banner + Focus Streak Heatmap */}
+      <div className="glass-panel rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-white">Focus Streak Heatmap</span>
+          <span className="text-amber-300 tabular-nums text-[11px]">
+            {history.filter((d) => d.study_window_completed_secs >= 1800).length} days ≥ 30m
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {Array.from({ length: 28 }).map((_, idx) => {
+            const day = history[27 - idx];
+            const mins = day ? day.study_window_completed_secs / 60 : 0;
+            const shade =
+              mins >= 180
+                ? "bg-amber-400"
+                : mins >= 90
+                  ? "bg-amber-500/70"
+                  : mins >= 30
+                    ? "bg-amber-600/45"
+                    : "bg-stone-800/80";
+            return (
+              <div
+                key={idx}
+                title={day ? `${day.date}: ${Math.round(mins)}m study` : "No record"}
+                className={`w-4 h-4 rounded-[4px] border border-white/5 ${shade}`}
+              />
             );
           })}
         </div>

@@ -18,6 +18,15 @@ pub struct BlockedAppEntry {
     pub exe_path: Option<String>,
     pub added_at: String,
     pub locked: bool,
+    #[serde(default)]
+    pub graceful_save: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExamMilestone {
+    pub id: String,
+    pub subject: String,
+    pub date_iso: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -118,6 +127,14 @@ pub struct DashboardSnapshot {
     pub custom_lockdowns: Vec<CustomLockdownRule>,
     #[serde(default)]
     pub latest_alert: Option<DesktopAlertPayload>,
+    #[serde(default)]
+    pub exam_milestones: Vec<ExamMilestone>,
+    #[serde(default)]
+    pub parent_pin_enabled: bool,
+    #[serde(default)]
+    pub dry_run_active: bool,
+    #[serde(default)]
+    pub dry_run_remaining_secs: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -134,6 +151,23 @@ pub enum IpcRequest {
         process_name: String,
         display_name: String,
         exe_path: Option<String>,
+        #[serde(default)]
+        graceful_save: bool,
+    },
+    RemoveBlockedAppUndo {
+        process_name: String,
+    },
+    SetExamMilestones {
+        milestones: Vec<ExamMilestone>,
+    },
+    SetParentPin {
+        pin_hash: Option<String>,
+    },
+    VerifyParentPin {
+        pin_hash: String,
+    },
+    SetDryRunMinutes {
+        minutes: u32,
     },
     UpdateSchedule {
         windows: Vec<ScheduleWindow>,

@@ -327,14 +327,10 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
 
       <AmberWarningModal
         open={confirmOpen}
-        title="Activate & Seal FocusVault?"
-        description="Once activated, your study windows and whitelist become tamper-protected."
-        bulletNotes={[
-          "Do at your own risk: active study locks cannot be paused, shortened, or exited early.",
-          "Custom schedules can only be deleted after their window ends.",
-          "All blocked apps and websites automatically return once the session ends.",
-        ]}
-        confirmLabel="Save & Activate FocusVault"
+        title="Activate Study Lock?"
+        riskStatement="Active schedules cannot be reverted or paused mid-session. Custom schedules delete only after ending."
+        assuranceStatement="All apps & sites automatically unlock once your schedule ends."
+        confirmLabel="Save & Activate"
         busy={saving}
         onConfirm={() => void handleConfirmActivate()}
         onCancel={() => setConfirmOpen(false)}

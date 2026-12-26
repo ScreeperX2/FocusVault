@@ -181,14 +181,10 @@ export const WhitelistView: React.FC<WhitelistViewProps> = ({
 
       <AmberWarningModal
         open={Boolean(pendingDomain)}
-        title={`Seal ${pendingDomain?.domain ?? "Domain"} to Whitelist?`}
-        description={`Adding "${pendingDomain?.domain ?? ""}" locks it permanently in the Allowed Websites list.`}
-        bulletNotes={[
-          "Do at your own risk: there is no quick-remove button in the UI once a domain is added.",
-          "Removing it later requires an Elevated Administrator prompt + 15-minute cooldown outside study hours.",
-          "Outside scheduled study windows, all websites work normally anyway.",
-        ]}
-        confirmLabel="Add & Seal Domain"
+        title={`Seal ${pendingDomain?.domain ?? "Domain"}?`}
+        riskStatement={`Adding "${pendingDomain?.domain ?? ""}" locks it in the whitelist with no UI quick-remove.`}
+        assuranceStatement="All websites work normally outside scheduled study windows."
+        confirmLabel="Add & Seal"
         busy={submitting}
         onConfirm={() => void handleConfirmAdd()}
         onCancel={() => setPendingDomain(null)}

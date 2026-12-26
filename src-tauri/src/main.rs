@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use focusvault_shared::ipc::{
-    DashboardSnapshot, DesktopAlertPayload, IpcRequest, IpcResponse, LockdownTargetKind,
-    RunningProcessInfo,
+    DashboardSnapshot, DesktopAlertPayload, ExamMilestone, IpcRequest, IpcResponse,
+    LockdownTargetKind, RunningProcessInfo,
 };
 use focusvault_shared::schedule::ScheduleWindow;
 use focusvault_shared::usage::DailyUsageRecord;
@@ -157,12 +157,59 @@ fn add_blocked_app(
     process_name: String,
     display_name: String,
     exe_path: Option<String>,
+    graceful_save: Option<bool>,
 ) -> Result<String, String> {
     match send_ipc_command(&IpcRequest::AddBlockedApp {
         process_name,
         display_name,
         exe_path,
+        graceful_save: graceful_save.unwrap_or(false),
     })? {
+        IpcResponse::Ok { message } => Ok(message),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn remove_blocked_app_undo(process_name: String) -> Result<String, String> {
+    match send_ipc_command(&IpcRequest::RemoveBlockedAppUndo { process_name })? {
+        IpcResponse::Ok { message } => Ok(message),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn set_exam_milestones(milestones: Vec<ExamMilestone>) -> Result<String, String> {
+    match send_ipc_command(&IpcRequest::SetExamMilestones { milestones })? {
+        IpcResponse::Ok { message } => Ok(message),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn set_parent_pin(pin_hash: Option<String>) -> Result<String, String> {
+    match send_ipc_command(&IpcRequest::SetParentPin { pin_hash })? {
+        IpcResponse::Ok { message } => Ok(message),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn verify_parent_pin(pin_hash: String) -> Result<String, String> {
+    match send_ipc_command(&IpcRequest::VerifyParentPin { pin_hash })? {
+        IpcResponse::Ok { message } => Ok(message),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn set_dry_run_minutes(minutes: u32) -> Result<String, String> {
+    match send_ipc_command(&IpcRequest::SetDryRunMinutes { minutes })? {
         IpcResponse::Ok { message } => Ok(message),
         IpcResponse::Error { message } => Err(message),
         _ => Err("Unexpected daemon response".to_string()),
@@ -782,6 +829,11 @@ fn main() {
             get_usage_history,
             add_whitelist_domain,
             add_blocked_app,
+            remove_blocked_app_undo,
+            set_exam_milestones,
+            set_parent_pin,
+            verify_parent_pin,
+            set_dry_run_minutes,
             update_schedule,
             complete_first_time_setup,
             browse_exe_file,

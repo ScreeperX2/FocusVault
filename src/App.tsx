@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AmbientAudioView } from "./components/AmbientAudioView";
 import { BlockedAppsView } from "./components/BlockedAppsView";
+import { CommandPalette } from "./components/CommandPalette";
 import { DashboardView } from "./components/DashboardView";
+import { EngineView } from "./components/EngineView";
 import { FirstTimeSetupWizard } from "./components/FirstTimeSetupWizard";
 import { LockdownView } from "./components/LockdownView";
 import { ScheduleView } from "./components/ScheduleView";
-import { SecurityView } from "./components/SecurityView";
 import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { ToastPopupView } from "./components/ToastPopupView";
 import { UpdateModal } from "./components/UpdateModal";
-import { UsageView } from "./components/UsageView";
-import { WhitelistView } from "./components/WhitelistView";
+import { ambientAudio, NoiseKind } from "./lib/ambientAudio";
 import { fetchDashboardState, showDesktopToast } from "./lib/ipc";
 import { AvailableUpdateInfo, checkForAppUpdate } from "./lib/updater";
 import { DashboardSnapshot, NavTab } from "./types/focusvault";
@@ -34,6 +35,43 @@ export const App: React.FC = () => {
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [activeNoise, setActiveNoise] = useState<NoiseKind | null>(null);
+  const [audioVolume, setAudioVolume] = useState(0.45);
+
+  const handleToggleNoise = useCallback((kind: NoiseKind) => {
+    if (ambientAudio.getActive() === kind) {
+      ambientAudio.stop();
+      setActiveNoise(null);
+    } else {
+      ambientAudio.play(kind);
+      setActiveNoise(kind);
+    }
+  }, []);
+
+  const handleStopNoise = useCallback(() => {
+    ambientAudio.stop();
+    setActiveNoise(null);
+  }, []);
+
+  const handleVolumeChange = useCallback((vol: number) => {
+    setAudioVolume(vol);
+    ambientAudio.setVolume(vol);
+  }, []);
+
+  useEffect(() => {
+    if (isToastWindow) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setPaletteOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isToastWindow]);
 
   const refreshSeqRef = useRef(0);
   const lastAlertSeqRef = useRef<number>(0);
@@ -98,7 +136,7 @@ export const App: React.FC = () => {
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
       void import("@tauri-apps/api/event").then(async ({ listen }) => {
         unlisten = await listen("focusvault://check-updates", () => {
-          setActiveTab("security");
+          setActiveTab("engine");
           void runUpdateCheck(false);
         });
       });
@@ -142,17 +180,20 @@ export const App: React.FC = () => {
             activeTab={activeTab}
             onSelectTab={setActiveTab}
             telemetry={snapshot.telemetry}
+            activeNoise={activeNoise}
+            onOpenPalette={() => setPaletteOpen(true)}
           />
           <main className="flex-1 overflow-y-auto fv-scroll p-5">
             <div className="max-w-[1320px] mx-auto">
               {activeTab === "dashboard" && (
-                <DashboardView snapshot={snapshot} connected={connected} />
+                <DashboardView
+                  snapshot={snapshot}
+                  connected={connected}
+                  onRefresh={refreshState}
+                />
               )}
               {activeTab === "schedule" && (
                 <ScheduleView snapshot={snapshot} onRefresh={refreshState} />
-              )}
-              {activeTab === "whitelist" && (
-                <WhitelistView snapshot={snapshot} onRefresh={refreshState} />
               )}
               {activeTab === "blocked" && (
                 <BlockedAppsView snapshot={snapshot} onRefresh={refreshState} />
@@ -160,10 +201,19 @@ export const App: React.FC = () => {
               {activeTab === "lockdown" && (
                 <LockdownView snapshot={snapshot} onRefresh={refreshState} />
               )}
-              {activeTab === "usage" && <UsageView snapshot={snapshot} />}
-              {activeTab === "security" && (
-                <SecurityView
+              {activeTab === "audio" && (
+                <AmbientAudioView
+                  activeNoise={activeNoise}
+                  volume={audioVolume}
+                  onToggleNoise={handleToggleNoise}
+                  onStop={handleStopNoise}
+                  onVolumeChange={handleVolumeChange}
+                />
+              )}
+              {activeTab === "engine" && (
+                <EngineView
                   snapshot={snapshot}
+                  onRefresh={refreshState}
                   onCheckUpdates={() => runUpdateCheck(false)}
                   checkingUpdates={checkingUpdates}
                   updateStatusMsg={updateStatusMsg}
@@ -173,6 +223,12 @@ export const App: React.FC = () => {
           </main>
         </div>
       )}
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onSelectTab={setActiveTab}
+      />
 
       {updateInfo && (
         <UpdateModal

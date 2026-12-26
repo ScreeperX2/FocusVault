@@ -421,18 +421,14 @@ export const LockdownView: React.FC<LockdownViewProps> = ({
 
       <AmberWarningModal
         open={Boolean(pendingConfirm)}
-        title="Seal Doomsday Countdown Lock?"
-        description={`You are about to permanently lock "${pendingConfirm?.target ?? ""}" 24/7 until ${
+        title={`Lock ${pendingConfirm?.target ?? ""}?`}
+        riskStatement={`Seals ${pendingConfirm?.target ?? ""} 24/7 until ${
           pendingConfirm
             ? new Date(pendingConfirm.unlockAtEpoch * 1000).toLocaleString()
             : ""
-        }.`}
-        bulletNotes={[
-          "Do at your own risk: this countdown cannot be cancelled or shortened once sealed.",
-          "Your PC must wait until the exact date and time above for the lock to lift automatically.",
-          "Once the timer reaches 00:00:00:00, normal access restores cleanly and you can clear the record.",
-        ]}
-        confirmLabel="Seal Countdown Lock"
+        }. Cannot be cancelled early.`}
+        assuranceStatement="Unlocks automatically when the countdown reaches zero."
+        confirmLabel="Confirm Lock"
         busy={submitting}
         onConfirm={() => void handleConfirmSeal()}
         onCancel={() => setPendingConfirm(null)}

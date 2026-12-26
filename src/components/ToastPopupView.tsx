@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Bell, Coffee, Flame, Lock, ShieldCheck, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import focusVaultLogo from "../assets/focusvault-logo.png";
 import { DesktopAlertPayload } from "../types/focusvault";
 
@@ -19,130 +19,156 @@ function decodeHexJson(hexStr: string): DesktopAlertPayload | null {
 }
 
 export const ToastPopupView: React.FC = () => {
-  const [payload, setPayload] = useState<DesktopAlertPayload | null>(null);
-  const [remainingSecs, setRemainingSecs] = useState(8);
+  const [alert, setAlert] = useState<DesktopAlertPayload | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const hex = params.get("payload");
+    return hex ? decodeHexJson(hex) : null;
+  });
+  const [progress, setProgress] = useState(100);
+  const timerRef = useRef<number | null>(null);
 
-  const syncFromHash = () => {
-    const rawHash = window.location.hash || "";
-    const match = rawHash.match(/#toast=([0-9a-fA-F]+)/);
-    if (match?.[1]) {
-      const decoded = decodeHexJson(match[1]);
-      if (decoded) {
-        setPayload(decoded);
-        setRemainingSecs(Math.max(4, decoded.auto_close_secs || 8));
-      }
+  const dismiss = () => {
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
+        void getCurrentWindow().close().catch(() => {
+          void getCurrentWindow().hide();
+        });
+      });
     }
   };
 
   useEffect(() => {
-    syncFromHash();
-    const onHashChange = () => syncFromHash();
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+    document.documentElement.style.background = "transparent";
+    document.documentElement.style.backgroundColor = "transparent";
+    document.body.style.background = "transparent";
+    document.body.style.backgroundColor = "transparent";
 
-  const hideToast = async () => {
-    if (window.location.hash.includes("standalone=1")) {
-      window.close();
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
       return;
     }
-    try {
-      const { getCurrentWebviewWindow } = await import(
-        "@tauri-apps/api/webviewWindow"
-      );
-      await getCurrentWebviewWindow().hide();
-    } catch {
-      window.close();
-    }
-  };
+
+    // Reveal frameless window only after 2 paints so WebView2 never flashes white
+    let raf2 = 0;
+    const raf = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
+          void getCurrentWindow().show();
+        });
+      });
+    });
+
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(async ({ listen }) => {
+      unlisten = await listen<DesktopAlertPayload>("focusvault://toast-data", (ev) => {
+        if (ev.payload) {
+          setAlert(ev.payload);
+          setProgress(100);
+        }
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      if (unlisten) unlisten();
+    };
+  }, []);
 
   useEffect(() => {
-    if (!payload) return;
-    const interval = window.setInterval(() => {
-      setRemainingSecs((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(interval);
-          void hideToast();
-          return 0;
+    if (!alert) return;
+    const totalMs = Math.max(4, alert.auto_close_secs || 8) * 1000;
+    const startedAt = Date.now();
+    if (timerRef.current) window.clearInterval(timerRef.current);
+
+    timerRef.current = window.setInterval(() => {
+      const elapsed = Date.now() - startedAt;
+      const pct = Math.max(0, 100 - (elapsed / totalMs) * 100);
+      setProgress(pct);
+      if (elapsed >= totalMs) {
+        if (timerRef.current) window.clearInterval(timerRef.current);
+        dismiss();
+      }
+    }, 80);
+
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+    };
+  }, [alert]);
+
+  if (!alert) {
+    return null;
+  }
+
+  const accent =
+    alert.kind === "Blocked"
+      ? {
+          dot: "bg-rose-400",
+          pill: "text-rose-300 bg-rose-500/15 border-rose-400/35",
+          border: "border-rose-500/35",
+          bar: "from-rose-400 to-orange-500",
         }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [payload]);
-
-  if (!payload) return null;
-
-  const totalSecs = Math.max(4, payload.auto_close_secs || 8);
-  const pct = Math.max(0, Math.min(100, (remainingSecs / totalSecs) * 100));
-
-  const Icon =
-    payload.kind === "BreakStarted"
-      ? Coffee
-      : payload.kind === "Ended"
-        ? ShieldCheck
-        : payload.kind === "PreStart"
-          ? Bell
-          : payload.kind === "Started"
-            ? Lock
-            : Flame;
+      : alert.kind === "BreakStarted" || alert.kind === "Ended"
+        ? {
+            dot: "bg-amber-300",
+            pill: "text-amber-200 bg-amber-500/15 border-amber-400/35",
+            border: "border-amber-400/35",
+            bar: "from-amber-200 to-amber-500",
+          }
+        : {
+            dot: "bg-orange-400",
+            pill: "text-amber-200 bg-orange-500/15 border-orange-400/35",
+            border: "border-amber-500/35",
+            bar: "from-amber-300 via-amber-500 to-orange-600",
+          };
 
   return (
-    <div className="h-screen w-screen bg-transparent p-2 flex items-end justify-end select-none">
-      <div className="w-full h-full rounded-2xl bg-[#0e0c09]/95 border border-amber-400/45 shadow-[0_12px_36px_-6px_rgba(245,158,11,0.45)] p-4 flex flex-col justify-between relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-amber-500/20 blur-2xl"
-        />
-
-        <div className="flex items-start justify-between gap-2.5 relative z-10">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400/25 to-orange-600/25 border border-amber-400/45 flex items-center justify-center shrink-0 relative">
-              <img
-                src={focusVaultLogo}
-                alt="FocusVault"
-                className="w-6 h-6 rounded-md"
-              />
-              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#0e0c09] border border-amber-400/60 flex items-center justify-center text-amber-300">
-                <Icon className="w-2.5 h-2.5" />
-              </span>
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold tracking-[0.14em] uppercase bg-amber-500/20 text-amber-300 border border-amber-400/40">
-                  {payload.badge}
-                </span>
-                <span className="text-[10px] text-stone-400 truncate">
-                  {payload.subtitle}
-                </span>
-              </div>
-              <h1 className="text-sm font-bold text-white tracking-tight mt-1 truncate">
-                {payload.title}
-              </h1>
-              <p className="text-[11px] text-stone-300 leading-snug line-clamp-2 mt-0.5">
-                {payload.message}
-              </p>
-            </div>
+    <div className="h-screen w-screen p-3 bg-transparent flex items-stretch justify-stretch select-none overflow-hidden">
+      <div
+        className={`relative flex-1 rounded-[22px] bg-[#0e0c09] border ${accent.border} shadow-[0_12px_32px_rgba(0,0,0,0.82)] px-4 py-3.5 flex flex-col justify-between overflow-hidden`}
+      >
+        {/* Top Row: Status Pill & Dismiss */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${accent.dot}`} />
+            <span
+              className={`px-2 py-0.5 rounded-full text-[9px] font-bold tracking-[0.14em] uppercase border shrink-0 ${accent.pill}`}
+            >
+              {alert.badge}
+            </span>
           </div>
 
           <button
             type="button"
-            onClick={() => void hideToast()}
-            aria-label="Dismiss alert"
-            className="p-1 rounded-lg text-stone-400 hover:text-white hover:bg-white/10 transition shrink-0"
+            onClick={dismiss}
+            aria-label="Dismiss notification"
+            className="p-1 rounded-lg text-stone-400 hover:text-white hover:bg-stone-800/80 transition shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="relative z-10 pt-2">
-          <div className="h-1 rounded-full bg-stone-800 overflow-hidden">
-            <div
-              style={{ width: `${pct}%` }}
-              className="h-full rounded-full bg-gradient-to-r from-amber-300 via-amber-500 to-orange-600 transition-all duration-1000 linear"
-            />
+        {/* Main Content: Emblem + Crisp Title & One-Line Subtitle */}
+        <div className="flex items-center gap-3.5 my-1 min-w-0">
+          <img
+            src={focusVaultLogo}
+            alt="FocusVault"
+            className="w-10 h-10 rounded-xl border border-amber-500/25 shrink-0"
+          />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h1 className="text-[15px] font-semibold text-white tracking-tight truncate leading-snug">
+              {alert.title}
+            </h1>
+            <p className="text-xs text-stone-300 truncate leading-normal">
+              {alert.subtitle}
+            </p>
           </div>
+        </div>
+
+        {/* Thin Bottom Progress Bar */}
+        <div className="h-[3px] rounded-full bg-stone-900 overflow-hidden">
+          <div
+            style={{ width: `${progress}%` }}
+            className={`h-full rounded-full bg-gradient-to-r ${accent.bar} transition-[width] duration-75`}
+          />
         </div>
       </div>
     </div>

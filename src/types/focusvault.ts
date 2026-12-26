@@ -1,11 +1,10 @@
-export type NavTab =
-  | "dashboard"
-  | "schedule"
-  | "whitelist"
-  | "blocked"
-  | "lockdown"
-  | "usage"
-  | "security";
+export type NavTab = "dashboard" | "schedule" | "blocked" | "lockdown" | "audio" | "engine";
+
+export interface ExamMilestone {
+  id: string;
+  subject: string;
+  date_iso: string;
+}
 
 export interface ScheduleWindow {
   id: string;
@@ -35,6 +34,7 @@ export interface WhitelistEntry {
   category: string;
   added_at: string;
   locked: boolean;
+  graceful_save?: boolean;
 }
 
 export interface BlockedAppEntry {
@@ -43,6 +43,7 @@ export interface BlockedAppEntry {
   exe_path: string | null;
   added_at: string;
   locked: boolean;
+  graceful_save?: boolean;
 }
 
 export interface TimelineBucket {
@@ -162,6 +163,10 @@ export interface DashboardSnapshot {
   pending_unlocks: PendingUnlock[];
   custom_lockdowns?: CustomLockdownRule[];
   latest_alert?: DesktopAlertPayload | null;
+  exam_milestones?: ExamMilestone[];
+  parent_pin_enabled?: boolean;
+  dry_run_active?: boolean;
+  dry_run_remaining_secs?: number;
 }
 
 export function formatMinutes12h(minuteOfDay: number): string {

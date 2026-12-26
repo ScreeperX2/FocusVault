@@ -49,12 +49,12 @@ jobs:
           releaseName: "FocusVault ${{ github.ref_name }}"
           releaseBody: |
             ## What's New in FocusVault ${{ github.ref_name }}
-            - **Obsidian & Molten Amber Theme:** Refreshed the entire desktop UI, progress charts, and proxy block pages to match FocusVault's dark amber-gold identity.
-            - **Timed Doomsday Lock Tab:** Seal any distracting website or desktop `.exe` app 24/7 until a user-selected **Date & Time** deadline with live `DAYS : HRS : MIN : SEC` countdown cards.
-            - **Custom Obsidian-Amber Desktop Toasts:** Replaced standard Windows popups with a frameless obsidian-amber notification popup for 5-minute pre-start warnings, session start, session completion, and blocked-app events.
-            - **Irreversible Lock Confirmation Warnings:** Added clear confirmation modals before sealing schedules, blocking apps, locking whitelist rules, or sealing Doomsday countdowns (reminding users locks cannot be undone mid-run, custom schedules can be deleted after ending, and all apps/sites unlock cleanly once the timer ends).
-
-            *(Includes all v1.2.x and v1.1.x features: 5-Minute Pre-Start Warning, Session-End Notification, Daily Usage Logs, Named Mutex daemon singleton, First-Time Setup Wizard, Silent Tray Auto-Start, Weekday/Weekend Schedules, In-App Auto-Updater, and Buy Me a Coffee Support.)*
+            - **Focus Audio (Offline Ambient Soundscapes):** Built-in seamless **Brown, Pink, White, Violet (Purple), Blue, and Soft Rain** noises that keep playing when minimized to the system tray.
+            - **Clean Navigation + Unified `Engine` Hub:** Consolidated proxy telemetry, Active Block Table, Allowed Websites, and PC Usage Logs into the single `Engine` tab; renamed **Doomsday Lock** to **App Unblock Countdown**.
+            - **Exam Milestones & Interactive Charts:** Add your own exam paper dates directly on the Dashboard (`XXd : HH:MM:SS`) and hover the Study Session Activity graph for live slot stats.
+            - **Safety & Parent Controls:** Hard-blocked critical Windows files/processes, multi-step safety confirmations for risky utilities/browsers, **Parent PIN Lock**, **5-Min Dry-Run Preview**, **10s Undo Window**, **Emergency Recovery Sheet**, **Focus Streak Heatmap**, and **Weekly Digest Export**.
+            - **Fixed Toast UI Freeze & White Borders:** Notifications now run in an isolated transparent helper process with a clean, rounded obsidian-amber card.
+            - **`Ctrl+K` Command Palette:** Quick jump across all tabs from the keyboard.
 
             Existing installations will receive this update automatically via the in-app updater.
           releaseDraft: false

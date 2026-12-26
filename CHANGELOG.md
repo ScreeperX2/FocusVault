@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.0] - 2026-12-26
+
+### Added & Improved
+- **Focus Audio (Offline Ambient Soundscapes):** Built-in procedural Web Audio studio featuring **Brown, Pink, White, Violet (Purple), Blue, and Soft Rain** noises with descriptions, master volume, and continuous playback when minimized to the system tray.
+- **5-Tab Clean Navigation + Unified `Engine` Hub:** Streamlined the sidebar into `Dashboard`, `Schedule Manager`, `Blocked Apps`, `App Unblock Countdown`, `Focus Audio`, and `Engine` (consolidating System & Proxy, Active Block Table, Allowed Websites, and PC Usage Logs).
+- **Custom Exam Milestones & Interactive Chart Tooltips:** Clickable exam countdown card on Dashboard (`XXd : HH:MM:SS`) with a built-in exam date editor, plus hover tooltips on the Study Session Activity chart.
+- **Hardened Windows Safety & Anti-Tamper:** Hard-blocks critical Windows processes/folders in Rust and UI, adds 2–3 step confirmation warnings for risky system utilities/browsers/domains, **Parent PIN Lock**, **5-Min Dry-Run Preview**, **10-Second Undo Window** on newly blocked apps, **Printable Emergency Recovery Sheet**, **Focus Streak Heatmap**, and **Weekly Digest HTML Export**.
+- **Isolated Toast Notifications & `Ctrl+K` Command Palette:** Moved desktop toast popups into a dedicated helper process (`--toast`) with a transparent rounded obsidian-amber card to eliminate UI freezes and white borders, plus a `Ctrl+K` quick-jump palette.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added & Improved

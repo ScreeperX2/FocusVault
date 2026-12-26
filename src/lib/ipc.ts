@@ -3,6 +3,7 @@ import {
   DashboardSnapshot,
   DailyUsageRecord,
   DesktopAlertPayload,
+  ExamMilestone,
   LockdownTargetKind,
   RunningProcessInfo,
   ScheduleWindow,
@@ -98,13 +99,35 @@ export async function addWhitelistDomain(domain: string, category: string): Prom
 export async function addBlockedApp(
   processName: string,
   displayName: string,
-  exePath: string | null
+  exePath: string | null,
+  gracefulSave = false
 ): Promise<string> {
   return tauriInvoke<string>("add_blocked_app", {
     processName,
     displayName,
     exePath,
+    gracefulSave,
   });
+}
+
+export async function removeBlockedAppUndo(processName: string): Promise<string> {
+  return tauriInvoke<string>("remove_blocked_app_undo", { processName });
+}
+
+export async function setExamMilestones(milestones: ExamMilestone[]): Promise<string> {
+  return tauriInvoke<string>("set_exam_milestones", { milestones });
+}
+
+export async function setParentPin(pinHash: string | null): Promise<string> {
+  return tauriInvoke<string>("set_parent_pin", { pinHash });
+}
+
+export async function verifyParentPin(pinHash: string): Promise<string> {
+  return tauriInvoke<string>("verify_parent_pin", { pinHash });
+}
+
+export async function setDryRunMinutes(minutes: number): Promise<string> {
+  return tauriInvoke<string>("set_dry_run_minutes", { minutes });
 }
 
 export async function updateSchedule(windows: ScheduleWindow[]): Promise<string> {

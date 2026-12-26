@@ -235,6 +235,10 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
                     .collect(),
                 custom_lockdowns: state.custom_lockdowns,
                 latest_alert: ctx.latest_alert.read().unwrap().clone(),
+                exam_milestones: state.exam_milestones,
+                parent_pin_enabled: state.parent_pin_hash.is_some(),
+                dry_run_active: state.dry_run_until_epoch > now_epoch,
+                dry_run_remaining_secs: (state.dry_run_until_epoch - now_epoch).max(0) as u64,
             })
         }
 
@@ -287,7 +291,13 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
             process_name,
             display_name,
             exe_path,
+            graceful_save,
         } => {
+            if let Some(ref full_path) = exe_path {
+                if let Err(msg) = normalize_process_name(full_path) {
+                    return IpcResponse::Error { message: msg };
+                }
+            }
             let normalized = match normalize_process_name(&process_name) {
                 Ok(p) => p,
                 Err(msg) => return IpcResponse::Error { message: msg },
@@ -313,15 +323,90 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
                 exe_path,
                 added_at: now_local.format("%Y-%m-%d %H:%M").to_string(),
                 locked: true,
+                graceful_save,
             });
             if let Err(e) = ctx.vault.save_state(&state) {
                 return IpcResponse::Error { message: e };
             }
             IpcResponse::Ok {
                 message: format!(
-                    "Blacklisted '{}' (locked; requires focusvault-ctl 15-min elevated unlock to remove).",
+                    "Blocked '{}' (10s undo available).",
                     normalized
                 ),
+            }
+        }
+
+        IpcRequest::RemoveBlockedAppUndo { process_name } => {
+            let mut state = ctx.state.write().unwrap();
+            let before = state.blocked_apps.len();
+            state
+                .blocked_apps
+                .retain(|b| !b.process_name.eq_ignore_ascii_case(process_name.trim()));
+            if state.blocked_apps.len() < before {
+                let _ = ctx.vault.save_state(&state);
+                IpcResponse::Ok {
+                    message: format!("Undid block on '{}'.", process_name),
+                }
+            } else {
+                IpcResponse::Error {
+                    message: "App not found in blacklist.".to_string(),
+                }
+            }
+        }
+
+        IpcRequest::SetExamMilestones { milestones } => {
+            let mut state = ctx.state.write().unwrap();
+            state.exam_milestones = milestones;
+            if let Err(e) = ctx.vault.save_state(&state) {
+                return IpcResponse::Error { message: e };
+            }
+            IpcResponse::Ok {
+                message: "Exam milestones saved.".to_string(),
+            }
+        }
+
+        IpcRequest::SetParentPin { pin_hash } => {
+            let mut state = ctx.state.write().unwrap();
+            state.parent_pin_hash = pin_hash;
+            if let Err(e) = ctx.vault.save_state(&state) {
+                return IpcResponse::Error { message: e };
+            }
+            IpcResponse::Ok {
+                message: if state.parent_pin_hash.is_some() {
+                    "Parent PIN enabled.".to_string()
+                } else {
+                    "Parent PIN removed.".to_string()
+                },
+            }
+        }
+
+        IpcRequest::VerifyParentPin { pin_hash } => {
+            let state = ctx.state.read().unwrap();
+            match state.parent_pin_hash.as_deref() {
+                None => IpcResponse::Ok { message: "No PIN required.".to_string() },
+                Some(expected) if expected == pin_hash => {
+                    IpcResponse::Ok { message: "PIN verified.".to_string() }
+                }
+                Some(_) => IpcResponse::Error {
+                    message: "Incorrect Parent PIN.".to_string(),
+                },
+            }
+        }
+
+        IpcRequest::SetDryRunMinutes { minutes } => {
+            let mut state = ctx.state.write().unwrap();
+            if minutes == 0 {
+                state.dry_run_until_epoch = 0;
+            } else {
+                state.dry_run_until_epoch = now_epoch + (minutes.min(30) as i64) * 60;
+            }
+            let _ = ctx.vault.save_state(&state);
+            IpcResponse::Ok {
+                message: if minutes == 0 {
+                    "Dry-run preview ended.".to_string()
+                } else {
+                    format!("Dry-run preview active for {} min.", minutes.min(30))
+                },
             }
         }
 

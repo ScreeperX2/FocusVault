@@ -16,6 +16,8 @@ import {
   installSystemService,
   openSupportLink,
   setAutostartEnabled,
+  setDryRunMinutes,
+  setParentPin,
 } from "../lib/ipc";
 import { DashboardSnapshot, formatDurationHuman } from "../types/focusvault";
 
@@ -36,6 +38,65 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
   const [uacStatus, setUacStatus] = useState<string | null>(null);
   const [autostartOn, setAutostartOn] = useState(false);
   const [autostartMsg, setAutostartMsg] = useState<string | null>(null);
+  const [pinInput, setPinInput] = useState("");
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
+
+  const hashPin = async (raw: string): Promise<string> => {
+    const enc = new TextEncoder().encode(`fv-pin-v1:${raw}`);
+    const buf = await crypto.subtle.digest("SHA-256", enc);
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  };
+
+  const handleSavePin = async () => {
+    const cleaned = pinInput.trim();
+    if (!/^\d{4,6}$/.test(cleaned)) {
+      setPinMsg("Enter a 4 to 6 digit numeric PIN.");
+      return;
+    }
+    try {
+      const h = await hashPin(cleaned);
+      const msg = await setParentPin(h);
+      setPinInput("");
+      setPinMsg(msg);
+    } catch (err) {
+      setPinMsg(String(err));
+    }
+  };
+
+  const handleClearPin = async () => {
+    try {
+      const msg = await setParentPin(null);
+      setPinMsg(msg);
+    } catch (err) {
+      setPinMsg(String(err));
+    }
+  };
+
+  const handleExportRecoverySheet = () => {
+    const now = new Date().toLocaleString();
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>FocusVault Emergency Recovery Sheet</title>
+<style>body{font-family:Segoe UI,sans-serif;max-width:680px;margin:40px auto;color:#111;line-height:1.6}
+h1{border-bottom:2px solid #f59e0b;padding-bottom:8px}.box{background:#f9fafb;border:1px solid #d1d5db;padding:16px;border-radius:10px;margin:16px 0}
+code{background:#111;color:#fbbf24;padding:2px 6px;border-radius:4px}</style></head>
+<body><h1>FocusVault — Emergency Recovery Sheet</h1>
+<p>Generated: <strong>${now}</strong></p>
+<div class="box"><h3>Legitimate Uninstall / Reset Outside Study Hours</h3>
+<p>Open an elevated <strong>Administrator</strong> terminal and run:</p>
+<p><code>AppBlocker.exe ctl wait-and-unlock --type app --target &lt;app.exe&gt;</code></p>
+<p>Wait for the 15-minute anti-impulse cooldown, then confirm removal.</p></div>
+<div class="box"><h3>Windows Safe Mode</h3>
+<p>FocusVault never deletes Windows files or blocks Safe Mode. If you ever need to remove it in an emergency, boot into Safe Mode and stop the <code>FocusVaultCore</code> service.</p></div>
+<p style="font-size:12px;color:#666">Keep this printed sheet offline. FocusVault stores zero data in the cloud.</p></body></html>`;
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "FocusVault-Emergency-Recovery.html";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     void getAutostartEnabled()
@@ -74,9 +135,6 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
           <h1 className="text-xl font-bold text-white tracking-tight">
             System &amp; Security
           </h1>
-          <p className="text-xs text-stone-400">
-            Engine telemetry, startup tray behavior, updates, and anti-tamper protections
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -139,8 +197,8 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
           onClick={() => void handleToggleAutostart()}
           className={`relative w-12 h-6 rounded-full transition-colors border ${
             autostartOn
-              ? "bg-amber-500/85 border-amber-300/60"
-              : "bg-stone-900 border-white/15"
+              ? "bg-amber-500/85 border-amber-300/65"
+              : "bg-stone-800 border-white/15"
           }`}
         >
           <span
@@ -163,7 +221,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
               All non-whitelisted sites dropped
             </div>
           </div>
-          <div className="w-9 h-9 rounded-full border border-amber-400/35 bg-amber-400/10 flex items-center justify-center text-amber-300">
+          <div className="w-9 h-9 rounded-full border border-amber-400/35 bg-amber-500/10 flex items-center justify-center text-amber-300">
             <CheckCircle2 className="w-4 h-4" />
           </div>
         </div>
@@ -183,7 +241,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
               {formatDurationHuman(telemetry.uptime_secs)}
             </div>
           </div>
-          <div className="w-9 h-9 rounded-full border border-amber-400/35 bg-amber-400/10 flex items-center justify-center text-amber-300">
+          <div className="w-9 h-9 rounded-full border border-amber-400/35 bg-amber-500/10 flex items-center justify-center text-amber-300">
             <Zap className="w-4 h-4" />
           </div>
         </div>
@@ -200,7 +258,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
               {tamper_health.proxy_enforced ? "Enforcing study lock" : "Standby ready"}
             </div>
           </div>
-          <div className="w-9 h-9 rounded-full border border-amber-400/35 bg-amber-400/10 flex items-center justify-center text-amber-300">
+          <div className="w-9 h-9 rounded-full border border-orange-400/35 bg-orange-500/10 flex items-center justify-center text-orange-300">
             <Cpu className="w-4 h-4" />
           </div>
         </div>
@@ -217,7 +275,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
               100% Offline Local Engine
             </div>
           </div>
-          <div className="w-9 h-9 rounded-full border border-orange-400/35 bg-orange-400/10 flex items-center justify-center text-orange-300">
+          <div className="w-9 h-9 rounded-full border border-amber-400/35 bg-amber-500/10 flex items-center justify-center text-amber-300">
             <Lock className="w-4 h-4" />
           </div>
         </div>
@@ -238,7 +296,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
                 {telemetry.running_as_service ? "HARDENED" : "USER GUARD"}
               </span>
             </div>
-            <div className="h-2 rounded-full bg-stone-900 overflow-hidden">
+            <div className="h-2 rounded-full bg-stone-900/90 overflow-hidden">
               <div
                 className={`h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-500 ${
                   telemetry.running_as_service ? "w-full" : "w-2/3"
@@ -254,9 +312,9 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
                 {tamper_health.hidden_acl_locked ? "SYSTEM LOCK" : "HMAC SEALED"}
               </span>
             </div>
-            <div className="h-2 rounded-full bg-stone-900 overflow-hidden">
+            <div className="h-2 rounded-full bg-stone-900/90 overflow-hidden">
               <div
-                className={`h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 ${
+                className={`h-full rounded-full bg-gradient-to-r from-yellow-400 to-amber-500 ${
                   tamper_health.hidden_acl_locked ? "w-full" : "w-3/4"
                 }`}
               />
@@ -270,9 +328,9 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
                 {tamper_health.watchdog_active ? "ARMED" : "STANDBY"}
               </span>
             </div>
-            <div className="h-2 rounded-full bg-stone-900 overflow-hidden">
+            <div className="h-2 rounded-full bg-stone-900/90 overflow-hidden">
               <div
-                className={`h-full rounded-full bg-gradient-to-r from-amber-300 via-orange-500 to-rose-500 ${
+                className={`h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 ${
                   tamper_health.watchdog_active ? "w-11/12" : "w-1/3"
                 }`}
               />
@@ -281,22 +339,22 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/5">
-          <span className="px-3 py-1 rounded-lg bg-stone-950/85 border border-white/10 text-xs text-stone-300">
+          <span className="px-3 py-1 rounded-lg bg-stone-950/80 border border-white/10 text-xs text-stone-300">
             Quick Disable: <strong className="text-white">NONE</strong>
           </span>
-          <span className="px-3 py-1 rounded-lg bg-stone-950/85 border border-white/10 text-xs text-stone-300 tabular-nums">
+          <span className="px-3 py-1 rounded-lg bg-stone-950/80 border border-white/10 text-xs text-stone-300 tabular-nums">
             Unlock Cooldown:{" "}
             <strong className="text-white">
               {tamper_health.unlock_cooldown_minutes} min
             </strong>
           </span>
-          <span className="px-3 py-1 rounded-lg bg-stone-950/85 border border-white/10 text-xs text-stone-300">
+          <span className="px-3 py-1 rounded-lg bg-stone-950/80 border border-white/10 text-xs text-stone-300">
             Firewall / WFP:{" "}
             <strong className="text-white">
               {tamper_health.firewall_enforced ? "Active" : "Standby"}
             </strong>
           </span>
-          <span className="px-3 py-1 rounded-lg bg-stone-950/85 border border-white/10 text-xs text-stone-300">
+          <span className="px-3 py-1 rounded-lg bg-stone-950/80 border border-white/10 text-xs text-stone-300">
             DoH Override:{" "}
             <strong className="text-white">
               {tamper_health.doh_disabled ? "Locked Off" : "Standby"}
@@ -308,16 +366,82 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
       <div className="glass-panel-subtle rounded-2xl p-4 flex items-start gap-3">
         <Terminal className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
         <div className="text-[11px] text-stone-400 leading-relaxed">
-          <strong className="text-stone-200">Schedule &amp; Anti-End-Task Policy:</strong>{" "}
-          Custom schedules can only be deleted{" "}
-          <strong className="text-stone-200">after the session has ended</strong>, and all
-          blocked apps &amp; websites return automatically once a lock finishes. FocusVault
-          stays hidden in the system tray and respawns if killed in Task Manager. To remove
-          a locked rule outside study hours via CLI, run as{" "}
-          <strong className="text-stone-200">Administrator</strong>:{" "}
+          <strong className="text-stone-200">Schedule &amp; Anti-End-Task Protection:</strong>{" "}
+          FocusVault stays hidden from the Windows taskbar and runs silently in the system
+          tray. Active study sessions cannot be shortened or cancelled mid-run—custom extra
+          schedules can only be deleted or edited <strong>after the session ends</strong>, and all
+          blocked apps &amp; websites unlock automatically when the schedule finishes. To remove a
+          sealed app outside study hours, run in an Administrator prompt:{" "}
           <code className="px-1.5 py-0.5 rounded bg-stone-950 text-amber-300 font-mono">
             AppBlocker.exe ctl wait-and-unlock --type app --target discord.exe
           </code>
+        </div>
+      </div>
+
+      {/* Parent PIN + Dry-Run Preview + Recovery Sheet */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div className="glass-panel rounded-2xl p-4 space-y-2.5">
+          <div className="text-xs font-bold text-white">Parent PIN Lock</div>
+          <div className="flex gap-1.5">
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ""))}
+              placeholder="4–6 digits"
+              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs bg-stone-950 border border-white/10 text-white font-mono"
+            />
+            <button
+              type="button"
+              onClick={() => void handleSavePin()}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-[#0b0a08] hover:bg-amber-300"
+            >
+              Set
+            </button>
+            {snapshot.parent_pin_enabled && (
+              <button
+                type="button"
+                onClick={() => void handleClearPin()}
+                className="px-2.5 py-1.5 rounded-lg text-xs bg-white/10 text-stone-200 hover:bg-rose-500/20"
+              >
+                Off
+              </button>
+            )}
+          </div>
+          <div className="text-[10px] text-amber-300">
+            {pinMsg || (snapshot.parent_pin_enabled ? "PIN active" : "Optional (currently off)")}
+          </div>
+        </div>
+
+        <div className="glass-panel rounded-2xl p-4 space-y-2.5">
+          <div className="text-xs font-bold text-white">5-Min Dry-Run Preview</div>
+          <button
+            type="button"
+            onClick={() =>
+              void setDryRunMinutes(snapshot.dry_run_active ? 0 : 5)
+            }
+            className="w-full py-1.5 px-3 rounded-lg text-xs font-bold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/35 transition"
+          >
+            {snapshot.dry_run_active ? "Stop Dry-Run" : "Start 5-Min Dry Run"}
+          </button>
+          <div className="text-[10px] text-stone-400">
+            Shows preview toasts instead of killing apps
+          </div>
+        </div>
+
+        <div className="glass-panel rounded-2xl p-4 space-y-2.5">
+          <div className="text-xs font-bold text-white">Recovery Sheet</div>
+          <button
+            type="button"
+            onClick={handleExportRecoverySheet}
+            className="w-full py-1.5 px-3 rounded-lg text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.15] text-stone-100 border border-white/15 transition"
+          >
+            Export Recovery HTML
+          </button>
+          <div className="text-[10px] text-stone-400">
+            Printable offline emergency guide
+          </div>
         </div>
       </div>
 
