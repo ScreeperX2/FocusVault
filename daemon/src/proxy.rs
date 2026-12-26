@@ -4,10 +4,12 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use chrono::Local;
-use focusvault_shared::ipc::WhitelistEntry;
+use chrono::{Local, Utc};
+use focusvault_shared::ipc::{CustomLockdownRule, WhitelistEntry};
 use focusvault_shared::usage::{MonitorEvent, MonitorEventKind};
-use focusvault_shared::{is_domain_whitelisted, UsageDatabase, PROXY_HOST, PROXY_PORT};
+use focusvault_shared::{
+    is_custom_website_blocked, is_domain_whitelisted, UsageDatabase, PROXY_HOST, PROXY_PORT,
+};
 
 const MAX_ACTIVE_CONNS: usize = 256;
 
@@ -16,6 +18,7 @@ pub struct ProxySharedState {
     pub proxy_ready: AtomicBool,
     pub end_label: RwLock<String>,
     pub whitelist: RwLock<Vec<WhitelistEntry>>,
+    pub custom_lockdowns: RwLock<Vec<CustomLockdownRule>>,
     pub usage_db: Arc<RwLock<UsageDatabase>>,
 }
 
@@ -126,6 +129,40 @@ fn handle_client(mut client: TcpStream, shared: &ProxySharedState) -> std::io::R
         || host == "::1"
         || host == "[::1]";
 
+    let now_epoch = Utc::now().timestamp();
+    let custom_blocked = shared
+        .custom_lockdowns
+        .read()
+        .map(|rules| is_custom_website_blocked(&host, &rules, now_epoch))
+        .unwrap_or(false);
+    if !is_loopback && custom_blocked {
+        record_site_event(shared, &host, false);
+        if is_connect {
+            let _ = client.write_all(
+                b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nX-FocusVault: Doomsday-Lock-Active\r\n\r\n",
+            );
+        } else {
+            let body = format!(
+                "<!doctype html><html><head><meta charset='utf-8'><title>FocusVault — Sealed</title>\
+                <style>body{{margin:0;height:100vh;display:grid;place-items:center;background:#0b0a08;color:#f5f5f4;font-family:Segoe UI,sans-serif;}}\
+                .card{{max-width:460px;padding:28px;border-radius:16px;background:rgba(20,17,14,.92);border:1px solid rgba(245,158,11,.35);text-align:center;box-shadow:0 0 36px -8px rgba(245,158,11,.35);}}\
+                h1{{margin:0 0 10px;font-size:20px;color:#fbbf24;}}p{{margin:8px 0;color:#d6d3d1;font-size:14px;}}\
+                code{{background:rgba(245,158,11,.12);padding:2px 6px;border-radius:6px;color:#fde68a;}}</style></head>\
+                <body><div class='card'><h1>FocusVault Doomsday Lockdown</h1>\
+                <p><code>{}</code> is sealed by a timed FocusVault lockdown and cannot be opened until its countdown reaches zero.</p>\
+                </div></body></html>",
+                escape_html(&host)
+            );
+            let resp = format!(
+                "HTTP/1.1 403 Forbidden\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = client.write_all(resp.as_bytes());
+        }
+        return Ok(());
+    }
+
     let study_active = shared.study_active.load(Ordering::Relaxed);
     if study_active && !is_loopback {
         let allowed = {
@@ -142,13 +179,13 @@ fn handle_client(mut client: TcpStream, shared: &ProxySharedState) -> std::io::R
                 let end_lbl = shared.end_label.read().unwrap().clone();
                 let body = format!(
                     "<!doctype html><html><head><meta charset='utf-8'><title>FocusVault — Blocked</title>\
-                    <style>body{{margin:0;height:100vh;display:grid;place-items:center;background:#080e1a;color:#e6eefc;font-family:Segoe UI,sans-serif;}}\
-                    .card{{max-width:460px;padding:28px;border-radius:16px;background:rgba(18,27,46,.85);border:1px solid rgba(90,170,255,.28);text-align:center;}}\
-                    h1{{margin:0 0 10px;font-size:20px;color:#5ce1e6;}}p{{margin:8px 0;color:#9fb2d4;font-size:14px;}}\
-                    code{{background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px;color:#fff;}}</style></head>\
+                    <style>body{{margin:0;height:100vh;display:grid;place-items:center;background:#0b0a08;color:#f5f5f4;font-family:Segoe UI,sans-serif;}}\
+                    .card{{max-width:460px;padding:28px;border-radius:16px;background:rgba(20,17,14,.92);border:1px solid rgba(245,158,11,.35);text-align:center;box-shadow:0 0 36px -8px rgba(245,158,11,.35);}}\
+                    h1{{margin:0 0 10px;font-size:20px;color:#fbbf24;}}p{{margin:8px 0;color:#d6d3d1;font-size:14px;}}\
+                    code{{background:rgba(245,158,11,.12);padding:2px 6px;border-radius:6px;color:#fde68a;}}</style></head>\
                     <body><div class='card'><h1>FocusVault Study Lock</h1>\
-                    <p><code>{}</code> is blocked during your active board-exam session.</p>\
-                    <p>Only whitelisted study domains (such as <code>vedantu.com</code>) are permitted until <strong>{}</strong>.</p>\
+                    <p><code>{}</code> is blocked during your active focus session.</p>\
+                    <p>Only your whitelisted study domains are permitted until <strong>{}</strong>.</p>\
                     </div></body></html>",
                     escape_html(&host),
                     escape_html(&end_lbl)

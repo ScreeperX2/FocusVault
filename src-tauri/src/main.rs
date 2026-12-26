@@ -11,7 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use focusvault_shared::ipc::{
-    DashboardSnapshot, IpcRequest, IpcResponse, RunningProcessInfo,
+    DashboardSnapshot, DesktopAlertPayload, IpcRequest, IpcResponse, LockdownTargetKind,
+    RunningProcessInfo,
 };
 use focusvault_shared::schedule::ScheduleWindow;
 use focusvault_shared::usage::DailyUsageRecord;
@@ -174,6 +175,87 @@ fn update_schedule(windows: Vec<ScheduleWindow>) -> Result<String, String> {
         IpcResponse::Ok { message } => Ok(message),
         IpcResponse::Error { message } => Err(message),
         _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn add_custom_lockdown(
+    kind: LockdownTargetKind,
+    target: String,
+    display_label: String,
+    unlock_at_epoch: i64,
+) -> Result<String, String> {
+    match send_ipc_command(&IpcRequest::AddCustomLockdown {
+        kind,
+        target,
+        display_label,
+        unlock_at_epoch,
+    })? {
+        IpcResponse::Ok { message } => Ok(message),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn remove_expired_lockdown(id: String) -> Result<String, String> {
+    match send_ipc_command(&IpcRequest::RemoveExpiredLockdown { id })? {
+        IpcResponse::Ok { message } => Ok(message),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Unexpected daemon response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn show_desktop_toast(app: tauri::AppHandle, alert: DesktopAlertPayload) -> Result<(), String> {
+    let bytes = serde_json::to_vec(&alert).map_err(|e| e.to_string())?;
+    let hex_payload = focusvault_shared::crypto::hex_encode(&bytes);
+    spawn_or_update_toast_window(&app, &hex_payload, false);
+    Ok(())
+}
+
+fn spawn_or_update_toast_window(app: &tauri::AppHandle, hex_payload: &str, exit_after_hide: bool) {
+    let toast_url = format!(
+        "index.html#toast={}{}",
+        hex_payload,
+        if exit_after_hide { "&standalone=1" } else { "" }
+    );
+    if let Some(existing) = app.get_webview_window("fv-toast") {
+        let _ = existing.eval(&format!("window.location.hash = '#toast={}'", hex_payload));
+        let _ = existing.show();
+        return;
+    }
+
+    let (x_pos, y_pos) = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let scale = m.scale_factor();
+            let sw = m.size().width as f64 / scale;
+            let sh = m.size().height as f64 / scale;
+            ((sw - 440.0).max(20.0), (sh - 210.0).max(20.0))
+        })
+        .unwrap_or((900.0, 560.0));
+
+    if let Ok(win) = tauri::WebviewWindowBuilder::new(
+        app,
+        "fv-toast",
+        tauri::WebviewUrl::App(toast_url.into()),
+    )
+    .title("FocusVault Alert")
+    .inner_size(420.0, 168.0)
+    .position(x_pos, y_pos)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .focused(false)
+    .resizable(false)
+    .visible(true)
+    .build()
+    {
+        let _ = win.set_skip_taskbar(true);
     }
 }
 
@@ -553,6 +635,23 @@ fn main() {
         return;
     }
 
+    if let Some(pos) = args.iter().position(|a| a == "--toast") {
+        if let Some(hex_payload) = args.get(pos + 1).cloned() {
+            tauri::Builder::default()
+                .setup(move |app| {
+                    spawn_or_update_toast_window(app.handle(), &hex_payload, true);
+                    std::thread::spawn(|| {
+                        std::thread::sleep(Duration::from_secs(16));
+                        std::process::exit(0);
+                    });
+                    Ok(())
+                })
+                .run(tauri::generate_context!())
+                .expect("error while running FocusVault toast");
+            return;
+        }
+    }
+
     let start_in_tray = args.iter().any(|a| a == "--minimized" || a == "--tray");
 
     tauri::Builder::default()
@@ -691,6 +790,9 @@ fn main() {
             install_system_service,
             get_autostart_enabled,
             set_autostart_enabled,
+            add_custom_lockdown,
+            remove_expired_lockdown,
+            show_desktop_toast,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AppBlocker UI");

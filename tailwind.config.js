@@ -5,12 +5,12 @@ export default {
     extend: {
       colors: {
         fv: {
-          obsidian: "#070c18",
-          navy: "#0c1426",
-          cyan: "#3ee6ff",
-          blue: "#3b82f6",
-          violet: "#8b5cf6",
-          magenta: "#d946ef",
+          obsidian: "#0b0a08",
+          charcoal: "#14110e",
+          amber: "#f59e0b",
+          orange: "#f97316",
+          ember: "#ea580c",
+          gold: "#fbbf24",
         },
       },
       fontFamily: {

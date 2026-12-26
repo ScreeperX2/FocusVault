@@ -1,8 +1,11 @@
 use std::ffi::OsString;
+use std::fs;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::process::Command;
 
+use chrono::Utc;
+use focusvault_shared::ipc::{CustomLockdownRule, LockdownTargetKind};
 use focusvault_shared::{PROXY_HOST, PROXY_PORT};
 use windows::core::{GUID, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE};
@@ -55,16 +58,35 @@ impl NetworkGuard {
 
     /// Periodically called by the daemon loop to ensure study-window network restrictions
     /// cannot be undone by user tampering while active, and cleanly reverted when inactive.
-    pub fn sync_enforcement(&mut self, should_enforce: bool, is_elevated: bool) -> NetworkGuardStatus {
-        if should_enforce {
+    pub fn sync_enforcement(
+        &mut self,
+        should_enforce: bool,
+        is_elevated: bool,
+        custom_lockdowns: &[CustomLockdownRule],
+    ) -> NetworkGuardStatus {
+        let now_epoch = Utc::now().timestamp();
+        let has_custom_domains = custom_lockdowns
+            .iter()
+            .any(|r| r.kind == LockdownTargetKind::Website && r.unlock_at_epoch > now_epoch);
+
+        if is_elevated {
+            sync_custom_hosts_block(custom_lockdowns);
+        }
+
+        if should_enforce || has_custom_domains {
             let proxy_ok = apply_system_proxy(true);
-            let (policy_ok, wfp_ok, fw_ok) = if is_elevated {
+            let (policy_ok, wfp_ok, fw_ok) = if is_elevated && should_enforce {
                 (
                     apply_browser_policies(true),
                     apply_wfp_guard(true),
                     apply_firewall_quic_dot(true),
                 )
             } else {
+                if is_elevated && !should_enforce {
+                    let _ = apply_browser_policies(false);
+                    let _ = apply_wfp_guard(false);
+                    let _ = apply_firewall_quic_dot(false);
+                }
                 (false, false, false)
             };
             self.active_applied = true;
@@ -96,6 +118,7 @@ impl NetworkGuard {
         let _ = apply_browser_policies(false);
         let _ = apply_wfp_guard(false);
         let _ = apply_firewall_quic_dot(false);
+        sync_custom_hosts_block(&[]);
         self.active_applied = false;
     }
 }
@@ -633,5 +656,61 @@ fn apply_firewall_quic_dot(enable: bool) -> bool {
             ])
             .output();
         true
+    }
+}
+
+const CUSTOM_HOSTS_MARKER_BEGIN: &str = "# BEGIN FOCUSVAULT CUSTOM LOCKDOWN";
+const CUSTOM_HOSTS_MARKER_END: &str = "# END FOCUSVAULT CUSTOM LOCKDOWN";
+
+/// Writes or removes user-created 24/7 timed Doomsday Lock domains in Windows hosts (requires Admin/SYSTEM).
+fn sync_custom_hosts_block(custom_lockdowns: &[CustomLockdownRule]) {
+    let hosts_path = PathBuf::from(r"C:\Windows\System32\drivers\etc\hosts");
+    let Ok(existing) = fs::read_to_string(&hosts_path) else {
+        return;
+    };
+
+    let now_epoch = Utc::now().timestamp();
+    let active_custom_domains: Vec<&str> = custom_lockdowns
+        .iter()
+        .filter(|r| r.kind == LockdownTargetKind::Website && r.unlock_at_epoch > now_epoch)
+        .map(|r| r.target.as_str())
+        .collect();
+
+    let mut stripped_lines = Vec::new();
+    let mut inside_block = false;
+    for line in existing.lines() {
+        let trimmed = line.trim();
+        if trimmed == CUSTOM_HOSTS_MARKER_BEGIN {
+            inside_block = true;
+            continue;
+        }
+        if trimmed == CUSTOM_HOSTS_MARKER_END {
+            inside_block = false;
+            continue;
+        }
+        if !inside_block {
+            stripped_lines.push(line.to_string());
+        }
+    }
+
+    let mut next_content = stripped_lines.join("\r\n");
+    if !active_custom_domains.is_empty() {
+        if !next_content.ends_with('\n') && !next_content.is_empty() {
+            next_content.push_str("\r\n");
+        }
+        next_content.push_str(CUSTOM_HOSTS_MARKER_BEGIN);
+        next_content.push_str("\r\n");
+        for dom in active_custom_domains {
+            next_content.push_str(&format!("0.0.0.0 {}\r\n", dom));
+            if !dom.starts_with("www.") {
+                next_content.push_str(&format!("0.0.0.0 www.{}\r\n", dom));
+            }
+        }
+        next_content.push_str(CUSTOM_HOSTS_MARKER_END);
+        next_content.push_str("\r\n");
+    }
+
+    if next_content != existing {
+        let _ = fs::write(&hosts_path, next_content);
     }
 }

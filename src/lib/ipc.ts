@@ -2,6 +2,8 @@ import { SUPPORT_URL } from "./constants";
 import {
   DashboardSnapshot,
   DailyUsageRecord,
+  DesktopAlertPayload,
+  LockdownTargetKind,
   RunningProcessInfo,
   ScheduleWindow,
 } from "../types/focusvault";
@@ -107,6 +109,29 @@ export async function addBlockedApp(
 
 export async function updateSchedule(windows: ScheduleWindow[]): Promise<string> {
   return tauriInvoke<string>("update_schedule", { windows });
+}
+
+export async function addCustomLockdown(
+  kind: LockdownTargetKind,
+  target: string,
+  displayLabel: string,
+  unlockAtEpoch: number
+): Promise<string> {
+  return tauriInvoke<string>("add_custom_lockdown", {
+    kind,
+    target,
+    displayLabel,
+    unlockAtEpoch,
+  });
+}
+
+export async function removeExpiredLockdown(id: string): Promise<string> {
+  return tauriInvoke<string>("remove_expired_lockdown", { id });
+}
+
+export async function showDesktopToast(alert: DesktopAlertPayload): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await tauriInvoke<void>("show_desktop_toast", { alert });
 }
 
 export async function completeFirstTimeSetup(
@@ -260,5 +285,7 @@ function createStandbyFallback(): DashboardSnapshot {
       uptime_secs: 0,
     },
     pending_unlocks: [],
+    custom_lockdowns: [],
+    latest_alert: null,
   };
 }

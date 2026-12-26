@@ -12,15 +12,15 @@ export const TitleBar: React.FC = () => {
   return (
     <header
       data-tauri-drag-region
-      className="h-9 flex items-center justify-between px-3.5 border-b border-sky-300/10 bg-[#070c18]/90 backdrop-blur-md select-none shrink-0"
+      className="h-9 flex items-center justify-between px-3.5 border-b border-amber-400/15 bg-[#0b0a08]/90 backdrop-blur-md select-none shrink-0"
     >
       <div className="flex items-center gap-2 pointer-events-none">
         <img
           src={focusVaultLogo}
           alt="FocusVault"
-          className="w-5 h-5 rounded-md border border-white/10 shrink-0"
+          className="w-5 h-5 rounded-md border border-amber-400/20 shrink-0"
         />
-        <span className="text-xs font-medium tracking-wide text-slate-300">
+        <span className="text-xs font-medium tracking-wide text-stone-200">
           FocusVault
         </span>
       </div>
@@ -58,7 +58,7 @@ export const TitleBar: React.FC = () => {
           onClick={() => void closeWindow()}
           aria-label="Hide to system tray"
           title="Hide to System Tray — keeps FocusVault running silently"
-          className="w-8 h-6 rounded flex items-center justify-center text-slate-400 hover:text-white hover:bg-cyan-500/40 transition"
+          className="w-8 h-6 rounded flex items-center justify-center text-stone-400 hover:text-white hover:bg-orange-500/45 transition"
         >
           <X className="w-3.5 h-3.5" />
         </button>

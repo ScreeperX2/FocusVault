@@ -21,7 +21,7 @@
         "visible": false,
         "skipTaskbar": true,
         "resizable": true,
-        "backgroundColor": "#070c18"
+        "backgroundColor": "#0b0a08"
       }
     ],
     "security": {

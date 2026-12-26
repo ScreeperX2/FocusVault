@@ -60,6 +60,42 @@ pub struct DaemonTelemetry {
     pub uptime_secs: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum LockdownTargetKind {
+    Website,
+    App,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomLockdownRule {
+    pub id: String,
+    pub kind: LockdownTargetKind,
+    pub target: String,
+    pub display_label: String,
+    pub unlock_at_epoch: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum DesktopAlertKind {
+    PreStart,
+    Started,
+    BreakStarted,
+    Ended,
+    Blocked,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DesktopAlertPayload {
+    pub seq: u64,
+    pub kind: DesktopAlertKind,
+    pub badge: String,
+    pub title: String,
+    pub subtitle: String,
+    pub message: String,
+    pub auto_close_secs: u32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunningProcessInfo {
     pub pid: u32,
@@ -78,6 +114,10 @@ pub struct DashboardSnapshot {
     pub tamper_health: TamperHealth,
     pub telemetry: DaemonTelemetry,
     pub pending_unlocks: Vec<PendingUnlock>,
+    #[serde(default)]
+    pub custom_lockdowns: Vec<CustomLockdownRule>,
+    #[serde(default)]
+    pub latest_alert: Option<DesktopAlertPayload>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -101,6 +141,15 @@ pub enum IpcRequest {
     CompleteFirstTimeSetup {
         windows: Vec<ScheduleWindow>,
         whitelist_domains: Vec<String>,
+    },
+    AddCustomLockdown {
+        kind: LockdownTargetKind,
+        target: String,
+        display_label: String,
+        unlock_at_epoch: i64,
+    },
+    RemoveExpiredLockdown {
+        id: String,
     },
     /// Elevated CLI-only unlock initiation (requires secret key proof from protected vault path)
     RequestUnlock {

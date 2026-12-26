@@ -246,18 +246,23 @@ pub enum SessionAlertEvent {
         start_minute: u16,
         minutes_left: u64,
     },
+    SessionStarted {
+        label: String,
+        end_minute: u16,
+    },
     SessionEnded {
         label: String,
     },
 }
 
 /// Tracks active/upcoming study lock transitions so the daemon fires
-/// a 5-minute pre-start warning and a session-complete notification once per session.
+/// a 5-minute pre-start warning, session-start alert, and session-complete notification once per session.
 #[derive(Debug, Default)]
 pub struct SessionAlertTracker {
     was_active: bool,
     last_active_label: String,
     warned_key: Option<(u32, String, u16)>,
+    started_key: Option<(u32, String, u16)>,
 }
 
 impl SessionAlertTracker {
@@ -271,12 +276,32 @@ impl SessionAlertTracker {
         now: DateTime<Local>,
     ) -> Option<SessionAlertEvent> {
         if status.is_active {
-            self.was_active = true;
-            self.last_active_label = status
+            let label = status
                 .active_window
                 .as_ref()
                 .map(|w| w.label.clone())
                 .unwrap_or_else(|| "Study Session".to_string());
+            let start_min = status
+                .active_window
+                .as_ref()
+                .map(|w| w.start_minute)
+                .unwrap_or(0);
+            let end_min = status
+                .active_window
+                .as_ref()
+                .map(|w| w.end_minute)
+                .unwrap_or(0);
+            self.was_active = true;
+            self.last_active_label = label.clone();
+
+            let key = (now.ordinal(), label.clone(), start_min);
+            if self.started_key.as_ref() != Some(&key) {
+                self.started_key = Some(key);
+                return Some(SessionAlertEvent::SessionStarted {
+                    label,
+                    end_minute: end_min,
+                });
+            }
             return None;
         }
 
@@ -349,9 +374,17 @@ mod alert_tests {
         let t_2m = Local.with_ymd_and_hms(2026, 12, 25, 17, 28, 0).unwrap();
         assert_eq!(tracker.update(&evaluate_schedule(&cfg, t_2m), t_2m), None);
 
-        // Inside session -> no alert
+        // Inside session -> SessionStarted fires once on entry
         let t_in = Local.with_ymd_and_hms(2026, 12, 25, 18, 0, 0).unwrap();
-        assert_eq!(tracker.update(&evaluate_schedule(&cfg, t_in), t_in), None);
+        assert_eq!(
+            tracker.update(&evaluate_schedule(&cfg, t_in), t_in),
+            Some(SessionAlertEvent::SessionStarted {
+                label: "Board Prep".into(),
+                end_minute: 20 * 60 + 30,
+            })
+        );
+        let t_in2 = Local.with_ymd_and_hms(2026, 12, 25, 19, 0, 0).unwrap();
+        assert_eq!(tracker.update(&evaluate_schedule(&cfg, t_in2), t_in2), None);
 
         // Session ends -> SessionEnded fires once
         let t_end = Local.with_ymd_and_hms(2026, 12, 25, 20, 30, 0).unwrap();

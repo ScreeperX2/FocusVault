@@ -2,18 +2,26 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BlockedAppsView } from "./components/BlockedAppsView";
 import { DashboardView } from "./components/DashboardView";
 import { FirstTimeSetupWizard } from "./components/FirstTimeSetupWizard";
+import { LockdownView } from "./components/LockdownView";
 import { ScheduleView } from "./components/ScheduleView";
 import { SecurityView } from "./components/SecurityView";
 import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
+import { ToastPopupView } from "./components/ToastPopupView";
 import { UpdateModal } from "./components/UpdateModal";
 import { UsageView } from "./components/UsageView";
 import { WhitelistView } from "./components/WhitelistView";
-import { fetchDashboardState } from "./lib/ipc";
+import { fetchDashboardState, showDesktopToast } from "./lib/ipc";
 import { AvailableUpdateInfo, checkForAppUpdate } from "./lib/updater";
 import { DashboardSnapshot, NavTab } from "./types/focusvault";
 
 export const App: React.FC = () => {
+  const isToastWindow =
+    typeof window !== "undefined" && window.location.hash.startsWith("#toast=");
+  if (isToastWindow) {
+    return <ToastPopupView />;
+  }
+
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [connected, setConnected] = useState(false);
@@ -28,6 +36,7 @@ export const App: React.FC = () => {
   const [updateError, setUpdateError] = useState<string | null>(null);
 
   const refreshSeqRef = useRef(0);
+  const lastAlertSeqRef = useRef<number>(0);
 
   const refreshState = useCallback(async () => {
     const seq = ++refreshSeqRef.current;
@@ -36,6 +45,15 @@ export const App: React.FC = () => {
     if (seq === refreshSeqRef.current) {
       setSnapshot(res.snapshot);
       setConnected(res.connected);
+      const latest = res.snapshot.latest_alert;
+      if (latest && latest.seq > lastAlertSeqRef.current) {
+        if (lastAlertSeqRef.current === 0) {
+          lastAlertSeqRef.current = latest.seq;
+        } else {
+          lastAlertSeqRef.current = latest.seq;
+          void showDesktopToast(latest);
+        }
+      }
     }
   }, []);
 
@@ -114,7 +132,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="h-screen w-screen fv-ambient-bg flex flex-col overflow-hidden rounded-none border border-sky-300/10">
+    <div className="h-screen w-screen fv-ambient-bg flex flex-col overflow-hidden rounded-none border border-amber-400/15">
       <TitleBar />
       {connected && !snapshot.setup_completed ? (
         <FirstTimeSetupWizard onActivated={refreshState} />
@@ -138,6 +156,9 @@ export const App: React.FC = () => {
               )}
               {activeTab === "blocked" && (
                 <BlockedAppsView snapshot={snapshot} onRefresh={refreshState} />
+              )}
+              {activeTab === "lockdown" && (
+                <LockdownView snapshot={snapshot} onRefresh={refreshState} />
               )}
               {activeTab === "usage" && <UsageView snapshot={snapshot} />}
               {activeTab === "security" && (

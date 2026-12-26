@@ -6,7 +6,7 @@ pub mod usage;
 use chrono::Local;
 use serde::{Deserialize, Serialize};
 
-use crate::ipc::{BlockedAppEntry, PendingUnlock, WhitelistEntry};
+use crate::ipc::{BlockedAppEntry, CustomLockdownRule, LockdownTargetKind, PendingUnlock, WhitelistEntry};
 use crate::schedule::ScheduleConfig;
 use crate::usage::DailyUsageRecord;
 
@@ -41,6 +41,8 @@ pub struct VaultState {
     pub whitelist: Vec<WhitelistEntry>,
     pub blocked_apps: Vec<BlockedAppEntry>,
     pub pending_unlocks: Vec<PendingUnlock>,
+    #[serde(default)]
+    pub custom_lockdowns: Vec<CustomLockdownRule>,
 }
 
 fn default_setup_completed_true() -> bool {
@@ -60,6 +62,7 @@ impl VaultState {
             whitelist: Vec::new(),
             blocked_apps: Vec::new(),
             pending_unlocks: Vec::new(),
+            custom_lockdowns: Vec::new(),
         }
     }
 }
@@ -141,6 +144,7 @@ impl Default for VaultState {
             ],
             blocked_apps: Vec::new(),
             pending_unlocks: Vec::new(),
+            custom_lockdowns: Vec::new(),
         }
     }
 }
@@ -191,6 +195,26 @@ pub fn is_domain_whitelisted(host: &str, whitelist: &[WhitelistEntry]) -> bool {
         }
     }
     false
+}
+
+/// Checks if `host` matches any active user-created 24/7 timed Doomsday Lock website rule.
+pub fn is_custom_website_blocked(
+    host: &str,
+    rules: &[CustomLockdownRule],
+    now_epoch: i64,
+) -> bool {
+    let clean = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    if clean.is_empty() {
+        return false;
+    }
+    rules.iter().any(|r| {
+        if r.kind != LockdownTargetKind::Website || r.unlock_at_epoch <= now_epoch {
+            return false;
+        }
+        let target = r.target.trim().trim_end_matches('.').to_ascii_lowercase();
+        let root = target.strip_prefix("*.").unwrap_or(target.as_str());
+        clean == root || clean.ends_with(&format!(".{}", root))
+    })
 }
 
 /// Normalizes a Windows executable process name to lowercase `<name>.exe`.
@@ -312,5 +336,22 @@ mod tests {
         let legacy_json = r#"{"version":3,"schedule":{"windows":[],"min_daily_minutes":180},"whitelist":[],"blocked_apps":[],"pending_unlocks":[]}"#;
         let parsed: VaultState = serde_json::from_str(legacy_json).expect("should deserialize legacy");
         assert!(parsed.setup_completed);
+        assert!(parsed.custom_lockdowns.is_empty());
+    }
+
+    #[test]
+    fn test_custom_website_lockdown_matching() {
+        let rules = vec![CustomLockdownRule {
+            id: "l1".into(),
+            kind: LockdownTargetKind::Website,
+            target: "instagram.com".into(),
+            display_label: "Instagram".into(),
+            unlock_at_epoch: 2000,
+            created_at: "2026-12-25".into(),
+        }];
+        assert!(is_custom_website_blocked("instagram.com", &rules, 1500));
+        assert!(is_custom_website_blocked("www.instagram.com", &rules, 1500));
+        assert!(!is_custom_website_blocked("instagram.com", &rules, 2500));
+        assert!(!is_custom_website_blocked("vedantu.com", &rules, 1500));
     }
 }

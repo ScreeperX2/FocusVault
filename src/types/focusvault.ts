@@ -1,4 +1,11 @@
-export type NavTab = "dashboard" | "schedule" | "whitelist" | "blocked" | "usage" | "security";
+export type NavTab =
+  | "dashboard"
+  | "schedule"
+  | "whitelist"
+  | "blocked"
+  | "lockdown"
+  | "usage"
+  | "security";
 
 export interface ScheduleWindow {
   id: string;
@@ -115,6 +122,34 @@ export interface RunningProcessInfo {
   exe_path: string | null;
 }
 
+export type LockdownTargetKind = "Website" | "App";
+
+export interface CustomLockdownRule {
+  id: string;
+  kind: LockdownTargetKind;
+  target: string;
+  display_label: string;
+  unlock_at_epoch: number;
+  created_at: string;
+}
+
+export type DesktopAlertKind =
+  | "PreStart"
+  | "Started"
+  | "BreakStarted"
+  | "Ended"
+  | "Blocked";
+
+export interface DesktopAlertPayload {
+  seq: number;
+  kind: DesktopAlertKind;
+  badge: string;
+  title: string;
+  subtitle: string;
+  message: string;
+  auto_close_secs: number;
+}
+
 export interface DashboardSnapshot {
   setup_completed: boolean;
   schedule: ScheduleConfig;
@@ -125,6 +160,8 @@ export interface DashboardSnapshot {
   tamper_health: TamperHealth;
   telemetry: DaemonTelemetry;
   pending_unlocks: PendingUnlock[];
+  custom_lockdowns?: CustomLockdownRule[];
+  latest_alert?: DesktopAlertPayload | null;
 }
 
 export function formatMinutes12h(minuteOfDay: number): string {

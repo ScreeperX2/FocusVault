@@ -1,25 +1,25 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
+use std::os::windows::process::CommandExt;
+use std::process::Command;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use focusvault_shared::ipc::{BlockedAppEntry, RunningProcessInfo};
+use chrono::Utc;
+use focusvault_shared::crypto::hex_encode;
+use focusvault_shared::ipc::{
+    BlockedAppEntry, CustomLockdownRule, DesktopAlertKind, DesktopAlertPayload, LockdownTargetKind,
+    RunningProcessInfo,
+};
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
-use windows::Win32::System::RemoteDesktop::{
-    WTSGetActiveConsoleSessionId, WTSSendMessageW, WTS_CURRENT_SERVER_HANDLE,
-};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, QueryFullProcessImageNameW, TerminateProcess,
     PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MESSAGEBOX_RESULT,
-    MESSAGEBOX_STYLE,
 };
 
 static LAST_TOAST_EPOCH: AtomicI64 = AtomicI64::new(0);
@@ -70,13 +70,14 @@ pub fn list_running_processes(include_paths: bool) -> Vec<RunningProcessInfo> {
     list
 }
 
-/// Scans all running processes using Toolhelp32 and terminates any blacklisted `.exe`.
-/// Also returns unique observed user process names for daily PC usage logging.
+/// Scans all running processes using Toolhelp32 and terminates any blacklisted `.exe`
+/// or active 24/7 timed Doomsday Lock app rule. Also returns unique observed user process names.
 pub fn enforce_process_blocks(
     blocked: &[BlockedAppEntry],
+    custom_lockdowns: &[CustomLockdownRule],
     is_study_active: bool,
     end_label: &str,
-) -> (Vec<String>, Vec<String>) {
+) -> (Vec<String>, Vec<String>, Option<DesktopAlertPayload>) {
     let mut terminated = Vec::new();
     let mut observed_unique = HashSet::new();
 
@@ -85,9 +86,16 @@ pub fn enforce_process_blocks(
         .map(|b| b.process_name.to_ascii_lowercase())
         .collect();
 
+    let now_epoch = Utc::now().timestamp();
+    let custom_app_set: HashSet<String> = custom_lockdowns
+        .iter()
+        .filter(|r| r.kind == LockdownTargetKind::App && r.unlock_at_epoch > now_epoch)
+        .map(|r| r.target.to_ascii_lowercase())
+        .collect();
+
     unsafe {
         let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return (terminated, Vec::new());
+            return (terminated, Vec::new(), None);
         };
 
         let mut entry = PROCESSENTRY32W {
@@ -105,10 +113,10 @@ pub fn enforce_process_blocks(
                         observed_unique.insert(lower.clone());
                     }
 
-                    if is_study_active && blocked_set.contains(&lower) {
-                        if terminate_pid(pid) {
-                            terminated.push(lower);
-                        }
+                    let should_kill = (is_study_active && blocked_set.contains(&lower))
+                        || custom_app_set.contains(&lower);
+                    if should_kill && terminate_pid(pid) {
+                        terminated.push(lower);
                     }
                 }
                 if Process32NextW(snapshot, &mut entry).is_err() {
@@ -119,12 +127,12 @@ pub fn enforce_process_blocks(
         let _ = CloseHandle(snapshot);
     }
 
-    if let Some(first_killed) = terminated.first() {
-        notify_blocked_app(first_killed, end_label);
-    }
+    let alert = terminated
+        .first()
+        .and_then(|first_killed| build_blocked_app_alert(first_killed, end_label));
 
     let observed: Vec<String> = observed_unique.into_iter().collect();
-    (terminated, observed)
+    (terminated, observed, alert)
 }
 
 /// Returns current daemon working set memory in megabytes.
@@ -215,71 +223,89 @@ fn is_trackable_user_process(lower: &str) -> bool {
     )
 }
 
-/// Sends a 5-minute pre-start warning message so the user can wrap up before locks engage.
-pub fn notify_session_prestart(label: &str, start_minute: u16, minutes_left: u64) {
-    let h24 = (start_minute / 60) % 24;
-    let m = start_minute % 60;
+fn format_12h(minute_of_day: u16) -> String {
+    let h24 = (minute_of_day / 60) % 24;
+    let m = minute_of_day % 60;
     let ampm = if h24 >= 12 { "PM" } else { "AM" };
     let h12 = if h24 % 12 == 0 { 12 } else { h24 % 12 };
-    let title = format!("FocusVault — Starting in {} Min", minutes_left);
-    let body = format!(
-        "Study session '{}' starts in ~{} minute(s) at {}:{:02} {}.\n\nSave your work and finish any non-study tabs before FocusVault engages strict blocking.",
-        label, minutes_left, h12, m, ampm
-    );
-    send_desktop_popup(title, body, MB_OK | MB_ICONINFORMATION | MB_TOPMOST, 15);
+    format!("{}:{:02} {}", h12, m, ampm)
 }
 
-/// Sends a completion message whenever a study lock session finishes.
-pub fn notify_session_ended(label: &str) {
-    let title = "FocusVault — Session Ended".to_string();
-    let body = format!(
-        "Your study session '{}' has finished.\n\nStrict app & website locks are now relaxed until your next scheduled window.",
-        label
-    );
-    send_desktop_popup(title, body, MB_OK | MB_ICONINFORMATION | MB_TOPMOST, 15);
+pub fn build_prestart_alert(label: &str, start_minute: u16, minutes_left: u64) -> DesktopAlertPayload {
+    let start_str = format_12h(start_minute);
+    DesktopAlertPayload {
+        seq: 0,
+        kind: DesktopAlertKind::PreStart,
+        badge: format!("STARTS IN {} MIN", minutes_left),
+        title: "Study Lock Starting Soon".to_string(),
+        subtitle: format!("{} · {}", label, start_str),
+        message: format!(
+            "Wrap up open games or non-study tabs — strict blocking locks in at {}.",
+            start_str
+        ),
+        auto_close_secs: 10,
+    }
 }
 
-/// Sends a non-blocking native Windows notification to the active desktop session
-/// (rate-limited to avoid flooding if an app auto-respawns).
-fn notify_blocked_app(app_name: &str, end_label: &str) {
-    let now_epoch = chrono::Utc::now().timestamp();
+pub fn build_session_started_alert(label: &str, end_minute: u16) -> DesktopAlertPayload {
+    let end_str = format_12h(end_minute);
+    DesktopAlertPayload {
+        seq: 0,
+        kind: DesktopAlertKind::Started,
+        badge: "SESSION LOCKED".to_string(),
+        title: "Focus Lock Engaged".to_string(),
+        subtitle: format!("{} · Until {}", label, end_str),
+        message: format!(
+            "Strict blocking is now active until {}. All blocked apps and sites will return automatically when the session ends.",
+            end_str
+        ),
+        auto_close_secs: 8,
+    }
+}
+
+pub fn build_session_ended_alert(label: &str) -> DesktopAlertPayload {
+    DesktopAlertPayload {
+        seq: 0,
+        kind: DesktopAlertKind::Ended,
+        badge: "SESSION COMPLETE".to_string(),
+        title: "Study Session Finished".to_string(),
+        subtitle: label.to_string(),
+        message: "Great session! All scheduled app & website locks have been released."
+            .to_string(),
+        auto_close_secs: 9,
+    }
+}
+
+fn build_blocked_app_alert(app_name: &str, end_label: &str) -> Option<DesktopAlertPayload> {
+    let now_epoch = Utc::now().timestamp();
     let prev = LAST_TOAST_EPOCH.load(Ordering::Relaxed);
     if now_epoch - prev < 6 {
-        return;
+        return None;
     }
     LAST_TOAST_EPOCH.store(now_epoch, Ordering::Relaxed);
 
-    let title = "FocusVault — Study Lock Active".to_string();
-    let body = format!(
-        "{} is blocked during your strict study session until {}. Stay focused on your board exam preparation!",
-        app_name, end_label
-    );
-    send_desktop_popup(title, body, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND, 6);
+    Some(DesktopAlertPayload {
+        seq: 0,
+        kind: DesktopAlertKind::Blocked,
+        badge: "APP SEALED".to_string(),
+        title: format!("{} Blocked", app_name),
+        subtitle: format!("Locked until {}", end_label),
+        message: "This application is sealed by FocusVault and will unlock automatically when its timer ends."
+            .to_string(),
+        auto_close_secs: 6,
+    })
 }
 
-fn send_desktop_popup(title: String, body: String, style: MESSAGEBOX_STYLE, timeout_secs: u32) {
-    std::thread::spawn(move || unsafe {
-        let session_id = WTSGetActiveConsoleSessionId();
-        if session_id == 0xFFFF_FFFF {
-            return;
-        }
-        let mut title_w: Vec<u16> = title.encode_utf16().collect();
-        let mut body_w: Vec<u16> = body.encode_utf16().collect();
-        let title_bytes = (title_w.len() * 2) as u32;
-        let body_bytes = (body_w.len() * 2) as u32;
-        let mut response = MESSAGEBOX_RESULT::default();
-
-        let _ = WTSSendMessageW(
-            WTS_CURRENT_SERVER_HANDLE,
-            session_id,
-            PWSTR(title_w.as_mut_ptr()),
-            title_bytes,
-            PWSTR(body_w.as_mut_ptr()),
-            body_bytes,
-            style,
-            timeout_secs,
-            &mut response,
-            false,
-        );
-    });
+/// Fallback toast launcher used ONLY when the tray UI is not running in this session.
+pub fn spawn_toast_fallback(alert: &DesktopAlertPayload) {
+    let Ok(bytes) = serde_json::to_vec(alert) else {
+        return;
+    };
+    let hex_payload = hex_encode(&bytes);
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = Command::new(exe)
+            .args(["--toast", &hex_payload])
+            .creation_flags(0x0800_0000)
+            .spawn();
+    }
 }

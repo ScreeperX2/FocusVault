@@ -1,14 +1,15 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::os::windows::io::{FromRawHandle, RawHandle};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use chrono::{Local, Utc};
 use focusvault_shared::ipc::{
-    BlockedAppEntry, DaemonTelemetry, DashboardSnapshot, IpcRequest, IpcResponse, PendingUnlock,
-    TamperHealth, UnlockTargetType, WhitelistEntry,
+    BlockedAppEntry, CustomLockdownRule, DaemonTelemetry, DashboardSnapshot, DesktopAlertPayload,
+    IpcRequest, IpcResponse, LockdownTargetKind, PendingUnlock, TamperHealth, UnlockTargetType,
+    WhitelistEntry,
 };
 use focusvault_shared::schedule::{evaluate_schedule, validate_schedule_update};
 use focusvault_shared::usage::MonitorEventKind;
@@ -33,6 +34,7 @@ use windows::Win32::System::Pipes::{
 
 use crate::network_guard::NetworkGuardStatus;
 use crate::process_blocker::{current_daemon_ram_mb, list_running_processes};
+use crate::proxy::ProxySharedState;
 use crate::vault::VaultManager;
 
 pub struct DaemonSharedContext {
@@ -40,6 +42,9 @@ pub struct DaemonSharedContext {
     pub usage_db: Arc<RwLock<UsageDatabase>>,
     pub vault: VaultManager,
     pub guard_status: RwLock<NetworkGuardStatus>,
+    pub proxy_shared: Arc<ProxySharedState>,
+    pub latest_alert: RwLock<Option<DesktopAlertPayload>>,
+    pub alert_seq: AtomicU64,
     pub watchdog_active: AtomicBool,
     pub running_as_service: bool,
     pub started_at: Instant,
@@ -228,6 +233,8 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
                     .into_iter()
                     .filter(|u| u.expires_at_epoch > now_epoch)
                     .collect(),
+                custom_lockdowns: state.custom_lockdowns,
+                latest_alert: ctx.latest_alert.read().unwrap().clone(),
             })
         }
 
@@ -315,6 +322,92 @@ fn process_request(req: IpcRequest, ctx: &DaemonSharedContext) -> IpcResponse {
                     "Blacklisted '{}' (locked; requires focusvault-ctl 15-min elevated unlock to remove).",
                     normalized
                 ),
+            }
+        }
+
+        IpcRequest::AddCustomLockdown {
+            kind,
+            target,
+            display_label,
+            unlock_at_epoch,
+        } => {
+            if unlock_at_epoch <= now_epoch + 60 {
+                return IpcResponse::Error {
+                    message: "Countdown deadline must be at least 1 minute in the future."
+                        .to_string(),
+                };
+            }
+            let normalized = match kind {
+                LockdownTargetKind::Website => match normalize_domain(&target) {
+                    Ok(d) => d,
+                    Err(e) => return IpcResponse::Error { message: e },
+                },
+                LockdownTargetKind::App => match normalize_process_name(&target) {
+                    Ok(p) => p,
+                    Err(e) => return IpcResponse::Error { message: e },
+                },
+            };
+
+            let mut state = ctx.state.write().unwrap();
+            if state.custom_lockdowns.iter().any(|r| {
+                r.kind == kind && r.target == normalized && r.unlock_at_epoch >= unlock_at_epoch
+            }) {
+                return IpcResponse::Error {
+                    message: format!(
+                        "'{}' already has an equal or longer active lockdown.",
+                        normalized
+                    ),
+                };
+            }
+
+            let label = if display_label.trim().is_empty() {
+                normalized.clone()
+            } else {
+                display_label.trim().to_string()
+            };
+            let rule = CustomLockdownRule {
+                id: format!("lock-{}-{}", now_epoch, state.custom_lockdowns.len() + 1),
+                kind,
+                target: normalized.clone(),
+                display_label: label,
+                unlock_at_epoch,
+                created_at: now_local.format("%Y-%m-%d %H:%M").to_string(),
+            };
+            state
+                .custom_lockdowns
+                .retain(|r| !(r.kind == rule.kind && r.target == rule.target));
+            state.custom_lockdowns.push(rule);
+            if let Err(e) = ctx.vault.save_state(&state) {
+                return IpcResponse::Error { message: e };
+            }
+            if let Ok(mut guard_rules) = ctx.proxy_shared.custom_lockdowns.write() {
+                *guard_rules = state.custom_lockdowns.clone();
+            }
+            IpcResponse::Ok {
+                message: format!("Doomsday lock sealed for '{}' until deadline.", normalized),
+            }
+        }
+
+        IpcRequest::RemoveExpiredLockdown { id } => {
+            let mut state = ctx.state.write().unwrap();
+            let Some(pos) = state.custom_lockdowns.iter().position(|r| r.id == id) else {
+                return IpcResponse::Error {
+                    message: "Lockdown rule not found.".to_string(),
+                };
+            };
+            if state.custom_lockdowns[pos].unlock_at_epoch > now_epoch {
+                return IpcResponse::Error {
+                    message: "Sealed Doomsday Lock cannot be removed before its countdown reaches zero."
+                        .to_string(),
+                };
+            }
+            let removed = state.custom_lockdowns.remove(pos);
+            let _ = ctx.vault.save_state(&state);
+            if let Ok(mut guard_rules) = ctx.proxy_shared.custom_lockdowns.write() {
+                *guard_rules = state.custom_lockdowns.clone();
+            }
+            IpcResponse::Ok {
+                message: format!("Cleared expired lockdown '{}'.", removed.target),
             }
         }
 

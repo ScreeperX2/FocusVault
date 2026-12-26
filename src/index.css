@@ -3,15 +3,20 @@
 @tailwind utilities;
 
 :root {
-  --fv-bg: #070c18;
-  --fv-glass: rgba(15, 24, 44, 0.58);
-  --fv-glass-hover: rgba(20, 32, 58, 0.68);
-  --fv-glass-border: rgba(120, 178, 255, 0.15);
-  --fv-glass-highlight: rgba(255, 255, 255, 0.07);
-  --fv-cyan: #3ee6ff;
-  --fv-blue: #3b82f6;
-  --fv-violet: #8b5cf6;
-  --fv-magenta: #d946ef;
+  color-scheme: dark;
+  accent-color: #f59e0b;
+  --fv-bg: #0b0a08;
+  --fv-glass: rgba(20, 17, 14, 0.72);
+  --fv-glass-hover: rgba(29, 24, 19, 0.82);
+  --fv-glass-border: rgba(245, 158, 11, 0.16);
+  --fv-glass-highlight: rgba(255, 228, 181, 0.08);
+  --fv-amber: #f59e0b;
+  --fv-orange: #f97316;
+  --fv-ember: #ea580c;
+  --fv-gold: #fbbf24;
+  --fv-scrollbar-track: transparent;
+  --fv-scrollbar-thumb: rgba(245, 158, 11, 0.24);
+  scrollbar-color: var(--fv-scrollbar-thumb) var(--fv-scrollbar-track);
 }
 
 * {
@@ -24,69 +29,88 @@
 
 .fv-ambient-bg {
   background:
-    radial-gradient(640px 420px at 18% 12%, rgba(45, 212, 255, 0.11), transparent 70%),
-    radial-gradient(560px 420px at 84% 22%, rgba(168, 85, 247, 0.13), transparent 70%),
-    radial-gradient(600px 380px at 65% 92%, rgba(59, 130, 246, 0.09), transparent 72%),
-    linear-gradient(180deg, #060b16 0%, #091122 50%, #070d1b 100%);
+    radial-gradient(640px 420px at 16% 10%, rgba(245, 158, 11, 0.13), transparent 68%),
+    radial-gradient(560px 420px at 86% 18%, rgba(249, 115, 22, 0.11), transparent 70%),
+    radial-gradient(620px 380px at 60% 94%, rgba(217, 119, 6, 0.08), transparent 72%),
+    linear-gradient(180deg, #090807 0%, #120f0c 52%, #0b0a08 100%);
 }
 
 .glass-panel {
   background: var(--fv-glass);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
   border: 1px solid var(--fv-glass-border);
   box-shadow:
     inset 0 1px 0 var(--fv-glass-highlight),
-    0 12px 32px -12px rgba(0, 0, 0, 0.65);
+    0 12px 32px -12px rgba(0, 0, 0, 0.72);
 }
 
 .glass-panel-subtle {
-  background: rgba(12, 20, 38, 0.5);
+  background: rgba(16, 14, 11, 0.62);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(118, 175, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(251, 146, 60, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 194, 0.05);
 }
 
 .glass-sidebar {
-  background: rgba(10, 17, 32, 0.72);
-  backdrop-filter: blur(24px) saturate(135%);
-  -webkit-backdrop-filter: blur(24px) saturate(135%);
-  border-right: 1px solid rgba(120, 178, 255, 0.12);
+  background: rgba(12, 10, 9, 0.84);
+  backdrop-filter: blur(24px) saturate(130%);
+  -webkit-backdrop-filter: blur(24px) saturate(130%);
+  border-right: 1px solid rgba(245, 158, 11, 0.14);
 }
 
 .glass-nav-active {
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.16) 0%, rgba(59, 130, 246, 0.08) 100%);
-  border: 1px solid rgba(62, 230, 255, 0.35);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18) 0%, rgba(249, 115, 22, 0.08) 100%);
+  border: 1px solid rgba(251, 146, 60, 0.42);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 0 18px -4px rgba(56, 189, 248, 0.28);
+    inset 0 1px 0 rgba(255, 232, 194, 0.12),
+    0 0 18px -4px rgba(245, 158, 11, 0.3);
 }
 
 .fv-pill-locked {
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.92) 0%, rgba(99, 102, 241, 0.92) 52%, rgba(217, 70, 239, 0.92) 100%);
+  background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 52%, #f97316 100%);
+  color: #0b0a08;
   box-shadow:
-    0 0 22px -4px rgba(56, 189, 248, 0.45),
-    0 0 24px -4px rgba(217, 70, 239, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    0 0 22px -4px rgba(245, 158, 11, 0.55),
+    0 0 24px -6px rgba(234, 88, 12, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-.fv-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.fv-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--fv-scrollbar-thumb) var(--fv-scrollbar-track);
 }
 
-.fv-scroll::-webkit-scrollbar-track {
-  background: transparent;
+@supports not (scrollbar-color: auto) {
+  .fv-scroll {
+    scrollbar-width: auto;
+  }
+  .fv-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .fv-scroll::-webkit-scrollbar-track {
+    background: var(--fv-scrollbar-track);
+  }
+  .fv-scroll::-webkit-scrollbar-thumb {
+    background: var(--fv-scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  .fv-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(251, 146, 60, 0.48);
+  }
 }
 
-.fv-scroll::-webkit-scrollbar-thumb {
-  background: rgba(120, 175, 255, 0.22);
-  border-radius: 9999px;
-}
-
-.fv-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(62, 230, 255, 0.42);
+@media (forced-colors: active) {
+  .glass-panel,
+  .glass-panel-subtle,
+  .glass-sidebar,
+  .glass-nav-active,
+  .fv-pill-locked {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

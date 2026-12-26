@@ -44,16 +44,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       state: "ALLOWED" | "DROPPED" | "BLOCKED";
     }[] = [];
 
-    for (const wl of snapshot.whitelist.slice(0, 4)) {
+    for (const wl of snapshot.whitelist) {
       rows.push({
         target: wl.domain,
         type: "Whitelist",
-        ruleStatus:
-          wl.domain === "vedantu.com"
-            ? "Video & Auth (*.vedantu.com)"
-            : wl.domain === "www.vedantu.com"
-              ? "Lecture stream permitted"
-              : `${wl.category} active`,
+        ruleStatus: wl.category,
         state: "ALLOWED",
       });
     }
@@ -144,7 +139,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <h1 className="text-xl font-bold text-white tracking-tight">
             Dashboard
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-stone-400">
             Distraction-Free Board Exam Focus Lock
             {!connected && " · Starting local guard..."}
           </p>
@@ -152,21 +147,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="flex items-center gap-3">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search rules, status..."
-              className="w-56 pl-8 pr-3 py-1.5 rounded-xl text-xs bg-slate-900/60 border border-sky-300/15 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/50 backdrop-blur-md"
+              className="w-56 pl-8 pr-3 py-1.5 rounded-xl text-xs bg-stone-950/75 border border-amber-400/20 text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400/60 backdrop-blur-md"
             />
           </div>
 
           <div
             className={`px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide flex items-center gap-1.5 ${
               window_status.is_active
-                ? "fv-pill-locked text-white"
-                : "glass-panel text-cyan-200 border-cyan-400/30"
+                ? "fv-pill-locked font-bold"
+                : "glass-panel text-amber-200 border-amber-400/35"
             }`}
           >
             <Lock className="w-3.5 h-3.5" />
@@ -181,7 +176,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="glass-panel rounded-2xl p-5 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
+            <div className="text-[11px] font-semibold tracking-[0.12em] text-stone-400 uppercase">
               {window_status.is_active ? "Remaining Time" : "Next Session Starts In"}
             </div>
             <div className="mt-1.5 text-3xl font-bold text-white tabular-nums tracking-tight">
@@ -189,31 +184,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ? formatHMS(window_status.remaining_seconds)
                 : formatHMS(window_status.seconds_until_next)}
             </div>
-            <div className="mt-1 text-xs text-slate-400">
+            <div className="mt-1 text-xs text-stone-400">
               {window_status.is_active
                 ? `Study session ends at ${endTimeLabel}`
                 : `Scheduled lock begins at ${nextStartLabel}`}
             </div>
           </div>
-          <div className="w-11 h-11 rounded-full border border-cyan-400/35 bg-cyan-400/10 flex items-center justify-center text-cyan-300">
+          <div className="w-11 h-11 rounded-full border border-amber-400/35 bg-amber-500/10 flex items-center justify-center text-amber-300">
             <Clock className="w-5 h-5" />
           </div>
         </div>
 
         <div className="glass-panel rounded-2xl p-5 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
+            <div className="text-[11px] font-semibold tracking-[0.12em] text-stone-400 uppercase">
               Daily Study Window
             </div>
             <div className="mt-1.5 text-3xl font-bold text-white tabular-nums tracking-tight">
               {studyWindowLabel}
             </div>
-            <div className="mt-1 text-xs text-slate-400">
+            <div className="mt-1 text-xs text-stone-400">
               {(window_status.total_scheduled_minutes / 60).toFixed(1).replace(/\.0$/, "")} Hours daily focus ·{" "}
               {snapshot.blocked_apps.length} blocked apps
             </div>
           </div>
-          <div className="w-11 h-11 rounded-full border border-cyan-400/35 bg-cyan-400/10 flex items-center justify-center text-cyan-300">
+          <div className="w-11 h-11 rounded-full border border-orange-400/35 bg-orange-500/10 flex items-center justify-center text-orange-300">
             <Clock className="w-5 h-5" />
           </div>
         </div>
@@ -226,11 +221,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h2 className="text-sm font-semibold text-white">
               Study Session Activity
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-stone-400">
               Session timeline ({today_usage.session_id})
             </p>
           </div>
-          <div className="text-[11px] text-cyan-300/90 font-medium tabular-nums">
+          <div className="text-[11px] text-amber-300/95 font-medium tabular-nums">
             {today_usage.allowed_site_requests} allowed ·{" "}
             {today_usage.blocked_site_events + today_usage.blocked_app_events}{" "}
             blocked
@@ -246,14 +241,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <defs>
               <linearGradient id="fvLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#22d3ee" />
-                <stop offset="55%" stopColor="#6366f1" />
-                <stop offset="100%" stopColor="#e879f9" />
+                <stop offset="0%" stopColor="#fde047" />
+                <stop offset="50%" stopColor="#f59e0b" />
+                <stop offset="100%" stopColor="#ea580c" />
               </linearGradient>
               <linearGradient id="fvAreaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.22" />
-                <stop offset="55%" stopColor="#6366f1" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#d946ef" stopOpacity="0.04" />
+                <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.24" />
+                <stop offset="55%" stopColor="#f59e0b" stopOpacity="0.14" />
+                <stop offset="100%" stopColor="#ea580c" stopOpacity="0.03" />
               </linearGradient>
               <filter id="fvGlow" x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur stdDeviation="3.5" result="blur" />
@@ -303,7 +298,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   cx={p.x}
                   cy={p.y}
                   r="4.5"
-                  fill={idx > 4 ? "#e879f9" : idx > 2 ? "#60a5fa" : "#22d3ee"}
+                  fill={idx > 4 ? "#ea580c" : idx > 2 ? "#f97316" : "#fbbf24"}
                   filter="url(#fvGlow)"
                 />
                 <circle cx={p.x} cy={p.y} r="2" fill="#ffffff" />
@@ -311,7 +306,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   x={p.x}
                   y={chartPoints.h - 6}
                   textAnchor="middle"
-                  fill="#64748b"
+                  fill="#78716c"
                   fontSize="11"
                 >
                   {p.label}
@@ -328,7 +323,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <h2 className="text-sm font-semibold text-white">
             Active Block &amp; Whitelist Monitor
           </h2>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-stone-400">
             {snapshot.whitelist.length} allowed · {snapshot.blocked_apps.length}{" "}
             blocked apps
           </span>
@@ -337,7 +332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="overflow-x-auto max-h-60 overflow-y-auto fv-scroll">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-white/10 text-[10px] font-semibold tracking-[0.1em] text-slate-400 uppercase">
+              <tr className="border-b border-white/10 text-[10px] font-semibold tracking-[0.1em] text-stone-400 uppercase">
                 <th className="py-2 pr-3">Target</th>
                 <th className="py-2 pr-3">Type</th>
                 <th className="py-2 pr-3">Rule Status</th>
@@ -348,23 +343,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {monitorRows.map((row, idx) => (
                 <tr
                   key={`${row.target}-${idx}`}
-                  className="hover:bg-white/[0.03] transition-colors"
+                  className="hover:bg-amber-500/[0.04] transition-colors"
                 >
-                  <td className="py-2.5 pr-3 font-medium text-slate-100 font-mono text-[11px]">
+                  <td className="py-2.5 pr-3 font-medium text-stone-100 font-mono text-[11px]">
                     {row.target}
                   </td>
-                  <td className="py-2.5 pr-3 text-slate-300">{row.type}</td>
-                  <td className="py-2.5 pr-3 text-slate-400">
+                  <td className="py-2.5 pr-3 text-stone-300">{row.type}</td>
+                  <td className="py-2.5 pr-3 text-stone-400">
                     {row.ruleStatus}
                   </td>
                   <td className="py-2.5 text-right">
                     <span
                       className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider border ${
                         row.state === "ALLOWED"
-                          ? "bg-cyan-500/15 text-cyan-300 border-cyan-400/35"
+                          ? "bg-amber-500/15 text-amber-300 border-amber-400/35"
                           : row.state === "DROPPED"
-                            ? "bg-indigo-500/20 text-indigo-300 border-indigo-400/35"
-                            : "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/35"
+                            ? "bg-orange-500/15 text-orange-300 border-orange-400/35"
+                            : "bg-rose-500/20 text-rose-300 border-rose-400/35"
                       }`}
                     >
                       {row.state}

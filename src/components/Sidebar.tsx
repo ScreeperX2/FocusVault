@@ -3,6 +3,7 @@ import {
   Activity,
   Ban,
   CalendarClock,
+  Flame,
   Globe,
   LayoutDashboard,
   ShieldAlert,
@@ -25,6 +26,7 @@ const NAV_ITEMS: {
   { id: "schedule", label: "Schedule Manager", icon: CalendarClock },
   { id: "whitelist", label: "Allowed Websites", icon: Globe },
   { id: "blocked", label: "Blocked Apps", icon: Ban },
+  { id: "lockdown", label: "Doomsday Lock", icon: Flame },
   { id: "usage", label: "Usage", icon: Activity },
   { id: "security", label: "System & Security", icon: ShieldAlert },
 ];
@@ -47,11 +49,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="text-sm font-bold tracking-wider text-white">
               FOCUSVAULT
             </div>
-            <div className="text-[11px] text-slate-400">Study Lock v1.2</div>
+            <div className="text-[11px] text-stone-400">Study Lock v1.2</div>
           </div>
         </div>
 
-        <div className="px-2 mb-2 text-[10px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
+        <div className="px-2 mb-2 text-[10px] font-semibold tracking-[0.14em] text-stone-500 uppercase">
           Menu
         </div>
         <nav className="space-y-1.5" aria-label="Primary navigation">
@@ -66,12 +68,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
                   isActive
                     ? "glass-nav-active text-white"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] border border-transparent"
+                    : "text-stone-400 hover:text-stone-100 hover:bg-white/[0.04] border border-transparent"
                 }`}
               >
                 <Icon
                   className={`w-4 h-4 ${
-                    isActive ? "text-cyan-300" : "text-slate-400"
+                    isActive ? "text-amber-300" : "text-stone-400"
                   }`}
                 />
                 <span>{item.label}</span>
@@ -83,12 +85,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Minimal Tray & Offline Status Pill */}
       <div className="glass-panel-subtle rounded-xl px-3 py-2.5 flex items-center justify-between text-[11px]">
-        <div className="flex items-center gap-2 text-slate-300">
+        <div className="flex items-center gap-2 text-stone-300">
           <span
             className={`w-2 h-2 rounded-full ${
               telemetry.ipc_connected
-                ? "bg-cyan-400 shadow-[0_0_8px_#22d3ee]"
-                : "bg-amber-400 shadow-[0_0_8px_#fbbf24]"
+                ? "bg-amber-400 shadow-[0_0_8px_#f59e0b]"
+                : "bg-orange-400 shadow-[0_0_8px_#fb923c]"
             }`}
           />
           <span>
@@ -99,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               : "Starting Guard..."}
           </span>
         </div>
-        <span className="text-[10px] text-slate-500">Offline</span>
+        <span className="text-[10px] text-stone-500">Offline</span>
       </div>
     </aside>
   );

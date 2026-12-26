@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the main FocusVault dashboard window",
-  "windows": ["main"],
+  "windows": ["main", "fv-toast"],
   "permissions": [
     "core:default",
     "core:window:allow-hide",

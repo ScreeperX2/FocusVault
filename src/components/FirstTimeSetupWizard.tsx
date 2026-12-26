@@ -9,6 +9,7 @@ import {
 import focusVaultLogo from "../assets/focusvault-logo.png";
 import { completeFirstTimeSetup } from "../lib/ipc";
 import { ScheduleWindow } from "../types/focusvault";
+import { AmberWarningModal } from "./AmberWarningModal";
 
 interface FirstTimeSetupWizardProps {
   onActivated: () => Promise<void>;
@@ -40,6 +41,7 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
   const [enableAutostart, setEnableAutostart] = useState(true);
 
   const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const toggleDay = (dIdx: number) => {
@@ -63,7 +65,7 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
     setDomains((prev) => prev.filter((d) => d !== target));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -76,6 +78,10 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
       return;
     }
 
+    setConfirmOpen(true);
+  };
+
+  const handleConfirmActivate = async () => {
     const pendingTyped = domainInput.trim().toLowerCase();
     const finalDomains =
       pendingTyped && !domains.includes(pendingTyped)
@@ -101,6 +107,7 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
       setError(String(err));
     } finally {
       setSaving(false);
+      setConfirmOpen(false);
     }
   };
 
@@ -109,8 +116,8 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
   return (
     <div className="flex-1 overflow-y-auto fv-scroll p-6 flex items-center justify-center">
       <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className="glass-panel rounded-3xl max-w-2xl w-full p-6 md:p-7 space-y-6 border border-cyan-400/25 shadow-[0_0_50px_-12px_rgba(56,189,248,0.35)]"
+        onSubmit={handleSubmit}
+        className="glass-panel rounded-3xl max-w-2xl w-full p-6 md:p-7 space-y-6 border border-amber-400/25 shadow-[0_0_50px_-12px_rgba(245,158,11,0.35)]"
       >
         <div className="flex items-start gap-3.5">
           <img
@@ -119,13 +126,13 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
             className="w-11 h-11 rounded-2xl border border-white/15 shadow-[0_0_24px_-4px_rgba(245,158,11,0.4)] shrink-0"
           />
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-amber-500/15 text-amber-300 border border-amber-400/30 mb-1.5">
               First-Time Setup · Unlocked
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
               Welcome to FocusVault
             </h1>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-stone-400 mt-0.5">
               Nothing is blocked yet. Choose your daily study window, allowed
               websites, and startup preference before activating the study lock.
             </p>
@@ -136,40 +143,40 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
         <div className="glass-panel-subtle rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <CalendarClock className="w-4 h-4 text-cyan-300" />
+              <CalendarClock className="w-4 h-4 text-amber-300" />
               <span>1. Daily Study Window</span>
             </div>
-            <span className="text-[11px] text-cyan-300 tabular-nums font-medium">
+            <span className="text-[11px] text-amber-300 tabular-nums font-medium">
               {durationMins} min ({(durationMins / 60).toFixed(1).replace(/\.0$/, "")}h)
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
-              <label className="text-[11px] text-slate-400">Session Name</label>
+              <label className="text-[11px] text-stone-400">Session Name</label>
               <input
                 type="text"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-900/75 border border-white/10 text-white focus:outline-none focus:border-cyan-400/50"
+                className="w-full px-3 py-2 rounded-xl text-xs bg-stone-950/75 border border-white/10 text-white focus:outline-none focus:border-amber-400/50"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] text-slate-400">Start Time</label>
+              <label className="text-[11px] text-stone-400">Start Time</label>
               <input
                 type="time"
                 value={minuteToTimeInput(startMinute)}
                 onChange={(e) => setStartMinute(timeInputToMinute(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-900/75 border border-white/10 text-white tabular-nums focus:outline-none focus:border-cyan-400/50"
+                className="w-full px-3 py-2 rounded-xl text-xs bg-stone-950/75 border border-white/10 text-white tabular-nums focus:outline-none focus:border-amber-400/50"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] text-slate-400">End Time</label>
+              <label className="text-[11px] text-stone-400">End Time</label>
               <input
                 type="time"
                 value={minuteToTimeInput(endMinute)}
                 onChange={(e) => setEndMinute(timeInputToMinute(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-900/75 border border-white/10 text-white tabular-nums focus:outline-none focus:border-cyan-400/50"
+                className="w-full px-3 py-2 rounded-xl text-xs bg-stone-950/75 border border-white/10 text-white tabular-nums focus:outline-none focus:border-amber-400/50"
               />
             </div>
           </div>
@@ -185,8 +192,8 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
                     onClick={() => toggleDay(dIdx)}
                     className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition ${
                       selected
-                        ? "bg-cyan-500/20 text-cyan-200 border border-cyan-400/40"
-                        : "bg-slate-900/60 text-slate-500 border border-white/5 hover:text-slate-300"
+                        ? "bg-amber-500/20 text-amber-200 border border-amber-400/40"
+                        : "bg-stone-950/75 text-stone-500 border border-white/5 hover:text-stone-300"
                     }`}
                   >
                     {dLabel}
@@ -198,14 +205,14 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
               <button
                 type="button"
                 onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}
-                className="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10"
+                className="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-stone-300 border border-white/10"
               >
                 Daily
               </button>
               <button
                 type="button"
                 onClick={() => setDays([0, 1, 2, 3, 4])}
-                className="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10"
+                className="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-stone-300 border border-white/10"
               >
                 Weekdays
               </button>
@@ -216,10 +223,10 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
         {/* 2. Allowed Websites */}
         <div className="glass-panel-subtle rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Globe className="w-4 h-4 text-cyan-300" />
+            <Globe className="w-4 h-4 text-amber-300" />
             <span>2. Allowed Websites (Whitelist)</span>
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-stone-400">
             Only domains added here will remain accessible during your study window
             (leave empty to block all browsing during study hours).
           </p>
@@ -236,12 +243,12 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
                 }
               }}
               placeholder="e.g. khanacademy.org, *.wikipedia.org"
-              className="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-900/75 border border-white/10 text-white placeholder:text-slate-500 font-mono focus:outline-none focus:border-cyan-400/50"
+              className="flex-1 px-3 py-2 rounded-xl text-xs bg-stone-950/75 border border-white/10 text-white placeholder:text-stone-500 font-mono focus:outline-none focus:border-amber-400/50"
             />
             <button
               type="button"
               onClick={handleAddDomain}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-cyan-200 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 flex items-center gap-1 transition"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 flex items-center gap-1 transition"
             >
               <Plus className="w-3.5 h-3.5" />
               Add
@@ -253,14 +260,14 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
               {domains.map((d) => (
                 <span
                   key={d}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-cyan-500/15 text-cyan-200 border border-cyan-400/30"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-amber-500/15 text-amber-200 border border-amber-400/30"
                 >
                   {d}
                   <button
                     type="button"
                     onClick={() => handleRemoveDomain(d)}
                     aria-label={`Remove ${d}`}
-                    className="text-slate-400 hover:text-white"
+                    className="text-stone-400 hover:text-white"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -276,7 +283,7 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
             <div className="text-sm font-semibold text-white">
               3. Silent Auto-Start in System Tray
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-stone-400">
               Start automatically on Windows login without flashing the dashboard window.
             </div>
           </div>
@@ -288,8 +295,8 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
             onClick={() => setEnableAutostart((v) => !v)}
             className={`relative w-12 h-6 rounded-full transition-colors border shrink-0 ${
               enableAutostart
-                ? "bg-cyan-500/80 border-cyan-300/60"
-                : "bg-slate-800 border-white/15"
+                ? "bg-amber-500/85 border-amber-300/60"
+                : "bg-stone-900 border-white/15"
             }`}
           >
             <span
@@ -310,13 +317,28 @@ export const FirstTimeSetupWizard: React.FC<FirstTimeSetupWizardProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-cyan-500 via-blue-600 to-fuchsia-600 hover:from-cyan-400 hover:to-fuchsia-500 shadow-[0_0_24px_-4px_rgba(56,189,248,0.55)] flex items-center gap-2 transition disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl text-xs font-bold text-[#0b0a08] bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 hover:from-amber-200 hover:to-orange-400 shadow-[0_0_24px_-4px_rgba(245,158,11,0.55)] flex items-center gap-2 transition disabled:opacity-50"
           >
             <Rocket className="w-4 h-4" />
             {saving ? "Activating..." : "Save & Activate FocusVault"}
           </button>
         </div>
       </form>
+
+      <AmberWarningModal
+        open={confirmOpen}
+        title="Activate & Seal FocusVault?"
+        description="Once activated, your study windows and whitelist become tamper-protected."
+        bulletNotes={[
+          "Do at your own risk: active study locks cannot be paused, shortened, or exited early.",
+          "Custom schedules can only be deleted after their window ends.",
+          "All blocked apps and websites automatically return once the session ends.",
+        ]}
+        confirmLabel="Save & Activate FocusVault"
+        busy={saving}
+        onConfirm={() => void handleConfirmActivate()}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };
